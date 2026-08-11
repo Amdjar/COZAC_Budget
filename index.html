@@ -169,18 +169,16 @@
         <!-- EN-TÊTE -->
         <header class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6 no-print">
             <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
-                <div class="w-full xl:w-auto">
+                <div>
                     <div class="flex items-center gap-3 mb-2">
                         <h1 class="text-3xl font-black tracking-tight text-slate-800">COZAC <span class="text-blue-600">BUDGET</span></h1>
                         <span id="saveStatus" class="text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest">Enregistré</span>
                     </div>
                     <div class="flex items-center gap-3 flex-wrap">
                         <select id="projectSelector" onchange="switchProject(this.value)" class="text-sm font-bold border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"></select>
-                        <button onclick="openProjectModal('edit')" class="text-slate-400 hover:text-blue-600 text-xs font-bold uppercase underline transition-colors">
-                            Renommer
-                        </button>
-                        <button onclick="openProjectModal('new')" class="text-white bg-slate-800 hover:bg-slate-900 px-3 py-1.5 rounded-lg text-sm font-black transition-colors shadow-sm" title="Nouveau Projet">+</button>
-                        <button onclick="deleteProject()" class="text-red-400 hover:text-red-600 text-xs font-bold uppercase ml-2 transition-colors">Supprimer Projet</button>
+                        <button onclick="renameProject()" class="text-slate-400 hover:text-blue-600 text-xs font-bold uppercase underline">Renommer</button>
+                        <button onclick="createNewProject()" class="text-white bg-slate-800 hover:bg-slate-900 px-3 py-1.5 rounded-lg text-sm font-black transition-colors" title="Nouveau Projet">+</button>
+                        <button onclick="deleteProject()" class="text-red-300 hover:text-red-600 text-xs font-bold uppercase ml-2 transition-colors">Supprimer Projet</button>
                         
                         <div class="h-6 w-px bg-slate-200 mx-2 hidden sm:block"></div>
                         
@@ -193,13 +191,13 @@
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-3 items-center w-full xl:w-auto justify-end">
+                <div class="flex flex-wrap gap-3 items-center">
                     <button onclick="openDisplaySettings()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-xl shadow-sm transition-all border border-slate-200 flex items-center gap-2" title="Paramètres d'affichage">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
                         <span class="text-sm font-bold hidden sm:inline">Affichage</span>
                     </button>
                     <div class="h-8 w-px bg-slate-200 mx-1 hidden sm:block"></div>
-                    <button onclick="saveData()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-blue-200 transition-all active:scale-95">
+                    <button onclick="saveToLocalStorage()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-blue-200 transition-all active:scale-95">
                         Sauvegarder
                     </button>
                     <button onclick="exportAllToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-emerald-200 transition-all active:scale-95">
@@ -293,7 +291,7 @@
                         </tr>
                     </thead>
                     <tbody id="dashboardSummaryBody"></tbody>
-                    <tfoot class="current">
+                    <tfoot>
                         <tr class="bg-slate-100 border-t-2 border-slate-300">
                             <td class="p-4 text-sm font-black text-slate-800 uppercase">TOTAL GÉNÉRAL</td>
                             <td class="p-4 text-sm font-black text-blue-700 text-right" id="dashTotalAE">0,00 €</td>
@@ -308,48 +306,6 @@
                 <span class="font-bold text-slate-500">Consommation : <span id="dashDcPercent" class="text-emerald-600">0%</span></span>
             </div>
         </section>
-    </div>
-
-    <!-- MODAL PARAMÈTRES DE PROJET (CRÉATION/ÉDITION) -->
-    <div id="projectModal" class="fixed inset-0 bg-slate-900/70 hidden z-[150] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
-            <div class="flex items-center gap-4 mb-6">
-                <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
-                </div>
-                <div>
-                    <h3 class="font-black text-xl text-slate-800" id="projModalHeader">Nouveau Projet</h3>
-                    <p class="text-xs text-slate-400 font-medium">Configuration globale du projet</p>
-                </div>
-            </div>
-
-            <div class="space-y-5 mb-8">
-                <div>
-                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du projet</label>
-                    <input type="text" id="projModalTitle" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-blue-500 focus:ring-0 outline-none transition-colors" placeholder="Ex: Budget COZAC Principal">
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-3">
-                <button onclick="closeProjectModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
-                <button onclick="saveProjectModal()" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg hover:bg-blue-700 active:scale-95 transition-all">Enregistrer</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL GÉNÉRIQUE (ALERTE / CONFIRMATION) -->
-    <div id="genericDialogModal" class="fixed inset-0 bg-slate-900/70 hidden z-[200] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm transform transition-all border border-slate-100">
-            <h3 id="genericDialogTitle" class="font-black text-xl text-slate-800 mb-4 flex items-center gap-2">
-                <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                Message
-            </h3>
-            <p id="genericDialogMessage" class="text-sm text-slate-600 font-medium mb-8 leading-relaxed"></p>
-            <div class="flex justify-end gap-3">
-                <button id="genericDialogCancel" onclick="closeGenericDialog()" class="px-6 py-3 text-slate-500 bg-slate-100 text-xs font-black uppercase rounded-xl hover:bg-slate-200 transition-colors hidden">Annuler</button>
-                <button id="genericDialogConfirm" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">OK</button>
-            </div>
-        </div>
     </div>
 
     <!-- MODAL PARAMÈTRES D'AFFICHAGE -->
@@ -580,7 +536,7 @@
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg">
             <div class="flex items-center gap-4 mb-6">
                 <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002-2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
                 </div>
                 <h3 class="font-black text-2xl text-slate-800">Note explicative</h3>
             </div>
@@ -594,101 +550,6 @@
 
     <div id="commentTooltip" class="fixed bg-slate-800 text-white text-[11px] px-4 py-3 rounded-xl shadow-2xl hidden max-w-sm break-words border border-slate-700 font-medium z-[1000] no-print"></div>
     <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-8 py-4 rounded-2xl shadow-2xl transition-all duration-500 z-[120] text-[11px] font-black uppercase tracking-widest opacity-0 pointer-events-none no-print"></div>
-
-    <!-- MODULE CLOUD SYNCHRONISATION -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        window.isCloudReady = false;
-        window.lastSaveTimestamp = 0;
-
-        async function initCloud() {
-            // --- VOTRE CONFIGURATION FIREBASE ---
-            const myFirebaseConfig = {
-              apiKey: "AIzaSyAKLJdX93S_z0p0bI2l9c0ukFfcrdUFcL4",
-              authDomain: "myfirebaseconfig-928c6.firebaseapp.com",
-              projectId: "myfirebaseconfig-928c6",
-              storageBucket: "myfirebaseconfig-928c6.firebasestorage.app",
-              messagingSenderId: "108048758100",
-              appId: "1:108048758100:web:305a5c7dd85428cc39c4c1"
-            };
-
-            let firebaseConfig = myFirebaseConfig;
-            let useCanvasCloud = false;
-
-            // Détection automatique de cet environnement de test (Sera ignoré sur GitHub)
-            if (typeof __firebase_config !== 'undefined' && !firebaseConfig) {
-                firebaseConfig = JSON.parse(__firebase_config);
-                useCanvasCloud = true;
-            }
-
-            if (!firebaseConfig) {
-                console.log("Stockage Cloud non configuré. Mode Local actif.");
-                const s = document.getElementById('saveStatus');
-                s.innerText = "Mode Local";
-                s.className = "text-[10px] px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold uppercase tracking-widest";
-                return;
-            }
-
-            try {
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                const db = getFirestore(app);
-                
-                if (useCanvasCloud && typeof __initial_auth_token !== 'undefined') {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                if (!auth.currentUser) return;
-                const userId = auth.currentUser.uid;
-                const appId = typeof __app_id !== 'undefined' ? __app_id : 'cozac-budget-github';
-
-                window.cloudDocRef = doc(db, 'artifacts', appId, 'users', userId, 'cozac_data', 'main_save');
-                window.isCloudReady = true;
-                
-                const s = document.getElementById('saveStatus');
-                s.innerText = "☁️ Connecté";
-                s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
-
-                // Écoute de la base de données en temps réel pour synchroniser les autres appareils
-                onSnapshot(window.cloudDocRef, (docSnap) => {
-                    if (docSnap.exists()) {
-                        const data = docSnap.data();
-                        if (data.payload && data.timestamp > window.lastSaveTimestamp) {
-                            if (window.loadFromCloud) window.loadFromCloud(data.payload);
-                        }
-                    }
-                }, (error) => {
-                    console.error("Erreur de synchronisation cloud", error);
-                });
-
-            } catch(e) {
-                console.error("Erreur d'initialisation Cloud:", e);
-            }
-        }
-
-        window.executeCloudSave = async function(payloadStr) {
-            if (!window.cloudDocRef) return false;
-            try {
-                window.lastSaveTimestamp = Date.now();
-                await setDoc(window.cloudDocRef, {
-                    payload: payloadStr,
-                    timestamp: window.lastSaveTimestamp,
-                    updatedAt: new Date().toISOString()
-                });
-                return true;
-            } catch(e) {
-                console.error("Erreur lors de la sauvegarde Cloud", e);
-                return false;
-            }
-        };
-
-        initCloud();
-    </script>
 
     <script>
         let projects = [];
@@ -719,34 +580,6 @@
         const euroFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
         const moisNoms = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
         const moisNomsCourts = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
-
-        // Remplacement complet des dialogues natifs
-        let confirmCallback = null;
-
-        function customAlert(message) {
-            document.getElementById('genericDialogTitle').innerHTML = '<svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Information';
-            document.getElementById('genericDialogMessage').innerText = message;
-            document.getElementById('genericDialogCancel').classList.add('hidden');
-            document.getElementById('genericDialogModal').classList.remove('hidden');
-            document.getElementById('genericDialogConfirm').onclick = closeGenericDialog;
-        }
-
-        function customConfirm(message, callback) {
-            document.getElementById('genericDialogTitle').innerHTML = '<svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg> Confirmation';
-            document.getElementById('genericDialogMessage').innerText = message;
-            document.getElementById('genericDialogCancel').classList.remove('hidden');
-            document.getElementById('genericDialogModal').classList.remove('hidden');
-            confirmCallback = callback;
-            document.getElementById('genericDialogConfirm').onclick = () => {
-                closeGenericDialog();
-                if (confirmCallback) confirmCallback();
-            };
-        }
-
-        function closeGenericDialog() {
-            document.getElementById('genericDialogModal').classList.add('hidden');
-            confirmCallback = null;
-        }
 
         function fmt(v) { return v === 0 || isNaN(v) ? "0,00" : numFormat.format(v); }
         function parse(s) { 
@@ -1011,6 +844,7 @@
                             </th>`;
             });
 
+            // CORRECTION DE L'ORDRE ET DES CLASSES STICKY
             thead.innerHTML = `
                 <tr class="h-[42px]">
                     <th rowspan="2" class="sticky-col sticky-ej" style="width: var(--w-ej); position: sticky; left: 0; z-index: 40;">
@@ -1080,10 +914,7 @@
         }
 
         function refreshAllUI() {
-            renderProjectSelector(); 
-            renderTabs(); 
-            renderDynamicHeaders();
-
+            renderProjectSelector(); renderTabs(); renderDynamicHeaders();
             const sheets = getActiveSheets();
             if (!sheets || sheets.length === 0) {
                 document.getElementById('emptyStateMessage').classList.remove('hidden');
@@ -1107,58 +938,24 @@
             currentSheetId = projects[currentProjectIndex].sheets?.length > 0 ? projects[currentProjectIndex].sheets[0].id : null;
             refreshAllUI();
         }
-
-        let editingProjectMode = 'new';
-        
-        function openProjectModal(mode) {
-            editingProjectMode = mode;
-            const titleInput = document.getElementById('projModalTitle');
-            
-            if (mode === 'edit') {
-                const p = projects[currentProjectIndex];
-                titleInput.value = p.name || '';
-                document.getElementById('projModalHeader').innerText = 'Renommer le Projet';
-            } else {
-                titleInput.value = '';
-                document.getElementById('projModalHeader').innerText = 'Nouveau Projet';
-            }
-            document.getElementById('projectModal').classList.remove('hidden');
-            setTimeout(() => titleInput.focus(), 100);
+        function createNewProject() {
+            const name = prompt("Titre du nouveau projet ?");
+            if (!name) return;
+            projects.push({ name: name, sheets: [] });
+            currentProjectIndex = projects.length - 1; currentSheetId = null; markChanged(); refreshAllUI();
         }
-
-        function closeProjectModal() {
-            document.getElementById('projectModal').classList.add('hidden');
+        function renameProject() {
+            const current = projects[currentProjectIndex];
+            const newName = prompt("Modifier le nom du projet ?", current.name);
+            if (newName) { current.name = newName; renderProjectSelector(); markChanged(); }
         }
-
-        function saveProjectModal() {
-            const name = document.getElementById('projModalTitle').value.trim();
-            if (!name) return customAlert("Le nom du projet est requis pour valider la création ou modification.");
-
-            if (editingProjectMode === 'new') {
-                projects.push({ name: name, sheets: [] });
-                currentProjectIndex = projects.length - 1; 
-                currentSheetId = null; 
-                showToast(`Projet "${name}" créé avec succès`);
-            } else {
-                projects[currentProjectIndex].name = name;
-                showToast(`Projet mis à jour avec succès`);
-            }
-            closeProjectModal();
-            markChanged(); 
-            refreshAllUI();
-        }
-
         function deleteProject() {
-            if (projects.length <= 1) return customAlert("Impossible de supprimer : Il doit rester au moins un projet.");
-            
-            customConfirm("Attention : Supprimer ce projet effacera tous les onglets associés. Voulez-vous continuer ?", () => {
-                projects.splice(currentProjectIndex, 1);
-                currentProjectIndex = 0;
-                currentSheetId = projects[0].sheets?.length > 0 ? projects[0].sheets[0].id : null;
-                markChanged(); 
-                refreshAllUI();
-                showToast("Projet supprimé.");
-            });
+            if (projects.length <= 1) return showToast("Impossible : Il doit rester au moins un projet.");
+            if (!confirm("Attention : Supprimer ce projet effacera tous les onglets associés. Continuer ?")) return;
+            projects.splice(currentProjectIndex, 1);
+            currentProjectIndex = 0;
+            currentSheetId = projects[0].sheets?.length > 0 ? projects[0].sheets[0].id : null;
+            markChanged(); refreshAllUI();
         }
 
         function renderTabs() {
@@ -1218,17 +1015,15 @@
         function deleteCurrentSheet() {
             const sheets = getActiveSheets();
             if (sheets.length === 0) return;
-            customConfirm("Supprimer définitivement ce poste et tout son contenu ? Cette action est irréversible.", () => {
-                sheets.splice(sheets.findIndex(x => x.id === currentSheetId), 1);
-                currentSheetId = sheets.length > 0 ? sheets[0].id : null;
-                markChanged(); refreshAllUI();
-                showToast("Poste supprimé.");
-            });
+            if (!confirm("Supprimer définitivement ce poste et tout son contenu ?")) return;
+            sheets.splice(sheets.findIndex(x => x.id === currentSheetId), 1);
+            currentSheetId = sheets.length > 0 ? sheets[0].id : null;
+            markChanged(); refreshAllUI();
         }
 
         function addRow() {
             const sheet = getActiveSheets().find(s => s.id === currentSheetId);
-            if (!sheet) return customAlert("Veuillez d'abord créer un poste opérationnel avant d'ajouter une ligne.");
+            if (!sheet) return alert("Veuillez d'abord créer un poste opérationnel avant d'ajouter une ligne.");
             sheet.budgetData.push({ id: Date.now() + Math.random(), ej: '', objet: '', tiers: '', base: 0, dispo: 0, isClosedAnomaly: false, ae: {}, dc: {}, aeComments: {}, dcComments: {}, lastModified: new Date().toISOString() });
             renderTable(); markChanged();
         }
@@ -1411,10 +1206,9 @@
         function executeDistribution() {
             const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id == activeDistributeRowId);
             const amount = r.dispo;
-            if (amount <= 0) return customAlert("Le montant disponible est de 0 ou négatif. Répartition impossible.");
+            if (amount <= 0) return alert("Le montant disponible est de 0 ou négatif. Répartition impossible.");
             const checkedCbs = Array.from(document.querySelectorAll('.dist-month-cb:checked'));
-            if (checkedCbs.length === 0) return customAlert("Veuillez sélectionner au moins un mois cible.");
-            
+            if (checkedCbs.length === 0) return alert("Veuillez sélectionner au moins un mois cible.");
             const keys = checkedCbs.map(cb => cb.value); const method = document.querySelector('input[name="distMethod"]:checked').value; const n = keys.length;
             for (let k in r.dc) { r.dc[k] = 0; }
             if (method === 'linear') { const part = amount / n; keys.forEach(k => r.dc[k] = part); } 
@@ -1491,15 +1285,14 @@
                             break;
                         }
                     }
-                    if (headerRowIndex === -1) return customAlert("Le fichier ne semble pas avoir le bon format. Impossible de trouver les colonnes 'EJ' et 'Objet'.");
+                    if (headerRowIndex === -1) return alert("Le fichier ne semble pas avoir le bon format. Impossible de trouver les colonnes 'EJ' et 'Objet'.");
                     tempImportData = { json, headerRowIndex }; tempImportColMap = colMap;
-                } catch (error) { customAlert("Erreur lors de la lecture du fichier Excel."); console.error(error); }
+                } catch (error) { alert("Erreur lors de la lecture du fichier Excel."); console.error(error); }
             };
             reader.readAsArrayBuffer(file);
         }
-        
         function executeExcelImport() {
-            if (!tempImportData || !tempImportColMap) return customAlert("Veuillez d'abord sélectionner un fichier Excel.");
+            if (!tempImportData || !tempImportColMap) return alert("Veuillez d'abord sélectionner un fichier Excel.");
             const { json, headerRowIndex } = tempImportData; const colMap = tempImportColMap;
             const includeZero = document.getElementById('importZeroAvailable').checked; const includeClosed = document.getElementById('importClosed').checked;
             let importedCount = 0, updatedCount = 0, anomalyCount = 0, skippedCount = 0;
@@ -1560,66 +1353,18 @@
             const s = document.getElementById('saveStatus');
             s.innerText = "Non sauvegardé";
             s.className = "text-[10px] px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-bold uppercase tracking-widest";
-            
-            // SAUVEGARDE AUTOMATIQUE si le cloud est actif
-            if(window.isCloudReady) {
-                clearTimeout(window.autoSaveTimeout);
-                window.autoSaveTimeout = setTimeout(() => {
-                    if(hasChanges) saveData();
-                }, 1500); // Déclenche la sauvegarde après 1.5s d'inactivité
-            }
         }
 
-        async function saveData() {
+        function saveToLocalStorage() {
             const payload = { config: { startYear: configStartYear, startMonth: configStartMonth }, projects: projects, displayConfig: currentDisplayConfig };
-            const payloadStr = JSON.stringify(payload);
-            
-            if (window.isCloudReady && window.executeCloudSave) {
-                const success = await window.executeCloudSave(payloadStr);
-                if (success) {
-                    hasChanges = false;
-                    const s = document.getElementById('saveStatus');
-                    s.innerText = "☁️ Sauvegardé";
-                    s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
-                }
-            } else {
-                localStorage.setItem(STORAGE_KEY, payloadStr);
-                hasChanges = false;
-                const s = document.getElementById('saveStatus');
-                s.innerText = "Enregistré (Local)";
-                s.className = "text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest";
-                showToast("Enregistré localement");
-            }
-        }
-        
-        window.loadFromCloud = function(payloadStr) {
-            try {
-                const parsed = JSON.parse(payloadStr);
-                if (parsed.projects) {
-                    projects = parsed.projects;
-                    configStartYear = parsed.config.startYear || new Date().getFullYear(); configStartMonth = parsed.config.startMonth || 1;
-                    if(parsed.displayConfig) currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
-                } else if (Array.isArray(parsed)) { 
-                    projects = parsed; migrateOldDataToAbsoluteKeys(projects); 
-                }
-                
-                if(currentProjectIndex >= projects.length) currentProjectIndex = 0;
-                const sheets = projects[currentProjectIndex]?.sheets || [];
-                if(!sheets.find(s => s.id === currentSheetId) && sheets.length > 0) currentSheetId = sheets[0].id;
-                
-                applyDisplayConfig(); syncTimelineControls(); buildTimeline(); refreshAllUI();
-                
-                hasChanges = false;
-                const s = document.getElementById('saveStatus');
-                s.innerText = "☁️ Synchronisé";
-                s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
-                showToast("Mis à jour depuis le cloud");
-            } catch(e) {
-                console.error("Erreur lors de la lecture Cloud", e);
-            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            hasChanges = false;
+            const s = document.getElementById('saveStatus');
+            s.innerText = "Enregistré";
+            s.className = "text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest";
+            showToast("Modifications enregistrées");
         }
 
-        // L'ancienne fonction a été supprimée, l'export de sécurité JSON est conservé
         function exportBackup() {
             const payload = { config: { startYear: configStartYear, startMonth: configStartMonth }, projects: projects, displayConfig: currentDisplayConfig };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload));
@@ -1638,9 +1383,6 @@
                         configStartYear = parsed.config.startYear || new Date().getFullYear(); configStartMonth = parsed.config.startMonth || 1;
                         if(parsed.displayConfig) currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
                     } else if (Array.isArray(parsed)) { projects = parsed; migrateOldDataToAbsoluteKeys(projects); }
-                    
-                    projects.forEach(p => { if (typeof p.directory === 'undefined') p.directory = ''; });
-
                     currentProjectIndex = 0; currentSheetId = projects[0]?.sheets?.length > 0 ? projects[0].sheets[0].id : null;
                     applyDisplayConfig(); syncTimelineControls(); buildTimeline(); markChanged(); refreshAllUI(); showToast("Données importées avec succès");
                 } catch(err) { showToast("Erreur de format de fichier"); }
@@ -1649,7 +1391,7 @@
         }
 
         function exportAllToExcel() {
-            if (projects.length === 0 || projects[currentProjectIndex].sheets.length === 0) return customAlert("Aucune donnée à exporter pour ce projet.");
+            if (projects.length === 0 || projects[currentProjectIndex].sheets.length === 0) return alert("Aucune donnée à exporter.");
             const wb = XLSX.utils.book_new(); const project = projects[currentProjectIndex];
             const headers = ["EJ", "Objet", "Raison sociale du tiers", "Montant Total", "Disponible", "Type", "Dernière Modif"];
             currentTimeline.forEach(col => headers.push(col.label));
