@@ -605,24 +605,15 @@
         window.lastSaveTimestamp = 0;
 
         async function initCloud() {
-            // --- POUR VOTRE HÉBERGEMENT SUR GITHUB PAGES ---
-            // Le jour où vous mettrez cette app sur GitHub, remplacez le "null" ci-dessous 
-            // par la configuration fournie par votre propre projet Firebase (Gratuit).
-            // Exemple: const myFirebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", ... };
-
-
-
-
-// Your web app's Firebase configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyAKLJdX93S_z0p0bI2l9c0ukFfcrdUFcL4",
-  authDomain: "myfirebaseconfig-928c6.firebaseapp.com",
-  projectId: "myfirebaseconfig-928c6",
-  storageBucket: "myfirebaseconfig-928c6.firebasestorage.app",
-  messagingSenderId: "108048758100",
-  appId: "1:108048758100:web:305a5c7dd85428cc39c4c1"
-};
-
+            // --- VOTRE CONFIGURATION FIREBASE ---
+            const myFirebaseConfig = {
+              apiKey: "AIzaSyAKLJdX93S_z0p0bI2l9c0ukFfcrdUFcL4",
+              authDomain: "myfirebaseconfig-928c6.firebaseapp.com",
+              projectId: "myfirebaseconfig-928c6",
+              storageBucket: "myfirebaseconfig-928c6.firebasestorage.app",
+              messagingSenderId: "108048758100",
+              appId: "1:108048758100:web:305a5c7dd85428cc39c4c1"
+            };
 
             let firebaseConfig = myFirebaseConfig;
             let useCanvasCloud = false;
