@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestionnaire de Prévisions Budgétaires - COZAC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        :root {
+            /* Ces variables seront modifiées par le JS pour le redimensionnement */
+            --w-ej: 110px;
+            --w-obj: 260px;
+            --w-tiers: 220px;
+            --w-montant: 110px;
+            --w-dispo: 110px;
+            --w-flux: 50px;
+            --w-somme: 90px;
+            --month-col-width: 115px;
+            /* Nouvelle variable pour la hauteur minimale des lignes */
+            --row-min-height: 45px; 
+        }
+
+        .table-scroll-container {
+            overflow: auto;
+            max-height: 65vh;
+            border-radius: 0.75rem;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            position: relative;
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: fixed;
+            width: max-content;
+        }
+
+        /* Colonnes figées à gauche - L'utilisation des calc() avec variables permet le redimensionnement dynamique ! */
+        .sticky-col { position: sticky; background: white; z-index: 20; }
+        .sticky-ej { left: 0; border-right: 1px solid #f1f5f9; }
+        .sticky-obj { left: var(--w-ej); border-right: 1px solid #f1f5f9; }
+        .sticky-tiers { left: calc(var(--w-ej) + var(--w-obj)); border-right: 1px solid #f1f5f9; }
+        .sticky-montant { left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers)); border-right: 1px solid #f1f5f9; }
+        .sticky-dispo { left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant)); border-right: 1px solid #f1f5f9; }
+        .sticky-flux { left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant) + var(--w-dispo)); border-right: 1px solid #f1f5f9; }
+        .sticky-somme { left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant) + var(--w-dispo) + var(--w-flux)); border-right: 2px solid #cbd5e1; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+        
+        thead th {
+            position: sticky;
+            top: 0;
+            z-index: 30;
+            background: #f8fafc;
+            border-bottom: 2px solid #e2e8f0;
+            border-right: 1px solid #e2e8f0;
+            text-align: center;
+        }
+
+        /* S'assure que la deuxième ligne d'en-tête (les mois) reste collée sous la première */
+        thead tr:nth-child(2) th { top: 42px; }
+        thead .sticky-col { z-index: 40 !important; background: #f8fafc; }
+        thead tr:nth-child(2) .sticky-col { z-index: 40 !important; }
+
+        .month-col {
+            width: var(--month-col-width);
+            text-align: right;
+            border-right: 1px solid #f1f5f9;
+        }
+
+        .year-end { border-right: 3px solid #94a3b8 !important; }
+        .bg-2026 { background-color: #f0f9ff; }
+        .bg-2027 { background-color: #eef2ff; }
+        .bg-future { background-color: #f8fafc; }
+
+        .cell-ae input { background-color: rgba(254, 252, 232, 0.6); } 
+        .cell-dc input { background-color: rgba(240, 253, 244, 0.6); }
+
+        .monetary-input {
+            width: 100%;
+            height: 100%;
+            min-height: var(--row-min-height); /* Hauteur minimale dynamique */
+            outline: none;
+            text-align: right;
+            padding: 8px 6px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 11px;
+            border: none;
+            font-weight: 700;
+            transition: all 0.2s;
+        }
+
+        .monetary-input:focus {
+            background-color: #fefce8 !important;
+            box-shadow: inset 0 0 0 2px #facc15;
+            color: #000 !important;
+        }
+
+        textarea.cell-input {
+            width: 100%;
+            min-height: var(--row-min-height); /* Hauteur minimale dynamique */
+            background: transparent;
+            outline: none;
+            resize: vertical; /* Permet le redimensionnement manuel par ligne */
+            border: none;
+            font-family: inherit;
+            padding: 4px;
+            line-height: 1.2;
+        }
+        textarea.cell-input:focus { background-color: #fefce8; }
+
+        /* Style pour les poignées de redimensionnement de colonnes */
+        .col-resizer {
+            position: absolute;
+            top: 0;
+            right: 0; /* Aligné à droite de la cellule th */
+            width: 6px;
+            bottom: 0;
+            cursor: col-resize;
+            z-index: 100;
+            background-color: transparent;
+            transition: background-color 0.2s;
+        }
+        .col-resizer:hover, .col-resizer.active {
+            background-color: #3b82f6; /* Bleu au survol/clic */
+            opacity: 0.5;
+        }
+
+        .has-comment { position: relative; }
+        .has-comment::after {
+            content: ''; position: absolute; top: 0; right: 0;
+            border-style: solid; border-width: 0 12px 12px 0;
+            border-color: transparent #3b82f6 transparent transparent;
+        }
+
+        .sticky-footer {
+            position: sticky; bottom: 0; z-index: 35;
+            background: #f8fafc; border-top: 3px solid #cbd5e1;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        .sticky-footer td { border-bottom: none; }
+        .sticky-footer .sticky-col { background: inherit; z-index: 45; }
+
+        .footer-total-cell {
+            width: var(--month-col-width);
+            text-align: right; padding: 12px 6px;
+            font-size: 11px; font-weight: 900;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        #commentTooltip { pointer-events: none; z-index: 1000; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 10px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; margin: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        @media print {
+            .no-print { display: none; }
+            .table-scroll-container { max-height: none; overflow: visible; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 pb-12 font-sans">
+
+    <div class="max-w-[98vw] mx-auto p-4 sm:p-6">
+        
+        <!-- EN-TÊTE -->
+        <header class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-6 no-print">
+            <div class="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-6">
+                <div class="w-full xl:w-auto">
+                    <div class="flex items-center gap-3 mb-2">
+                        <h1 class="text-3xl font-black tracking-tight text-slate-800">COZAC <span class="text-blue-600">BUDGET</span></h1>
+                        <span id="saveStatus" class="text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest">Enregistré</span>
+                    </div>
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <select id="projectSelector" onchange="switchProject(this.value)" class="text-sm font-bold border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"></select>
+                        <button onclick="openProjectModal('edit')" class="text-slate-400 hover:text-blue-600 text-xs font-bold uppercase underline transition-colors">
+                            Renommer
+                        </button>
+                        <button onclick="openProjectModal('new')" class="text-white bg-slate-800 hover:bg-slate-900 px-3 py-1.5 rounded-lg text-sm font-black transition-colors shadow-sm" title="Nouveau Projet">+</button>
+                        <button onclick="deleteProject()" class="text-red-400 hover:text-red-600 text-xs font-bold uppercase ml-2 transition-colors">Supprimer Projet</button>
+                        
+                        <div class="h-6 w-px bg-slate-200 mx-2 hidden sm:block"></div>
+                        
+                        <!-- Contrôles Chronologie Dynamique -->
+                        <div class="flex items-center gap-2 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100">
+                            <span class="text-[10px] font-black text-blue-800 uppercase tracking-widest">Début Prévisions:</span>
+                            <select id="startMonthSelect" onchange="updateTimelineConfig()" class="text-xs font-bold border-none bg-transparent outline-none cursor-pointer text-blue-900 focus:ring-0"></select>
+                            <select id="startYearSelect" onchange="updateTimelineConfig()" class="text-xs font-bold border-none bg-transparent outline-none cursor-pointer text-blue-900 focus:ring-0"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3 items-center w-full xl:w-auto justify-end">
+                    <button onclick="openDisplaySettings()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 p-2.5 rounded-xl shadow-sm transition-all border border-slate-200 flex items-center gap-2" title="Paramètres d'affichage">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                        <span class="text-sm font-bold hidden sm:inline">Affichage</span>
+                    </button>
+                    <div class="h-8 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+                    <button onclick="saveData()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-blue-200 transition-all active:scale-95">
+                        Sauvegarder
+                    </button>
+                    <button onclick="exportAllToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2.5 rounded-xl text-sm font-black shadow-lg shadow-emerald-200 transition-all active:scale-95">
+                        Export Excel
+                    </button>
+                    <div class="h-8 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+                    <label class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer transition-all border border-slate-200">
+                        Importer JSON
+                        <input type="file" class="hidden" accept=".json" onchange="importBackup(event)">
+                    </label>
+                    <button onclick="exportBackup()" class="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg transition-all">
+                        Exporter JSON
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- NAVIGATION ONGLETS HORIZONTALE (COMPTES COZAC GROUPÉS) -->
+        <nav class="flex overflow-x-auto gap-3 pb-4 px-2 no-print" id="tabsGroupsList"></nav>
+
+        <!-- TABLEAU DE SAISIE -->
+        <main class="bg-white rounded-b-2xl shadow-xl border border-slate-200 p-4 sm:p-6 relative">
+            
+            <!-- Message incitatif si aucun onglet -->
+            <div id="emptyStateMessage" class="hidden absolute inset-0 bg-white/90 backdrop-blur-sm z-50 flex-col items-center justify-center rounded-2xl">
+                <div class="text-center p-8 bg-white border border-slate-200 rounded-2xl max-w-2xl w-full shadow-sm">
+                    <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-slate-100">
+                        <svg class="w-8 h-8 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
+                    </div>
+                    <h2 class="text-2xl font-black text-slate-800 mb-2">Projet vide</h2>
+                    <p class="text-slate-500 font-medium mb-8">Commencez par importer vos EJ ou créez un poste manuel.</p>
+                    <div class="flex gap-4 justify-center">
+                        <button onclick="openImportModal()" class="px-6 py-3 bg-[#0d9488] hover:bg-[#0f766e] text-white font-black text-sm uppercase rounded-xl shadow-sm transition-colors flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                            IMPORTER EXCEL
+                        </button>
+                        <button onclick="addSheet()" class="px-6 py-3 bg-slate-800 hover:bg-slate-900 text-white font-black text-sm uppercase rounded-xl shadow-sm transition-colors">
+                            CRÉER UN POSTE
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6 gap-4 no-print">
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    <div class="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 flex items-center flex-grow lg:flex-grow-0">
+                        <span class="text-[10px] font-black text-slate-400 uppercase mr-3">Poste actif :</span>
+                        <input type="text" id="currentSheetTitle" oninput="renameCurrentSheet(this.value)" class="font-bold text-slate-800 text-sm w-full lg:w-64 bg-transparent focus:outline-none">
+                    </div>
+                    <button onclick="addRow()" class="bg-blue-50 text-blue-700 hover:bg-blue-100 px-5 py-2.5 rounded-xl font-black text-xs border border-blue-200 transition-colors">
+                        + Ligne manuelle
+                    </button>
+                    <button onclick="openImportModal()" class="bg-emerald-50 text-emerald-700 hover:bg-emerald-100 px-5 py-2.5 rounded-xl font-black text-xs border border-emerald-200 transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        Importer Excel (EJ)
+                    </button>
+                    <button onclick="addSheet()" class="bg-slate-800 text-white hover:bg-slate-900 px-5 py-2.5 rounded-xl font-black text-xs transition-colors">
+                        + Nouveau Poste Opérationnel
+                    </button>
+                </div>
+                <div>
+                    <button onclick="deleteCurrentSheet()" class="text-red-400 hover:text-red-600 text-[10px] font-black uppercase tracking-widest transition-colors">Supprimer ce poste</button>
+                </div>
+            </div>
+
+            <div class="table-scroll-container">
+                <table id="budgetTable">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                    <tfoot class="sticky-footer" id="tableFoot"></tfoot>
+                </table>
+            </div>
+        </main>
+
+        <!-- DASHBOARD RÉCAPITULATIF ANNUEL -->
+        <section class="mt-8 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-800 px-6 py-4 flex justify-between items-center">
+                <h3 class="text-white font-black uppercase tracking-widest text-sm flex items-center gap-3">
+                    <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    Synthèse du Poste Actif
+                </h3>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200">
+                            <th class="p-4 text-xs font-black text-slate-500 uppercase tracking-wider w-48">Année</th>
+                            <th class="p-4 text-xs font-black text-blue-600 uppercase tracking-wider text-right">Prévisions AE</th>
+                            <th class="p-4 text-xs font-black text-emerald-600 uppercase tracking-wider text-right">Prévisions DC</th>
+                            <th class="p-4 text-xs font-black text-slate-500 uppercase tracking-wider text-right">Reliquat à payer</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashboardSummaryBody"></tbody>
+                    <tfoot class="current">
+                        <tr class="bg-slate-100 border-t-2 border-slate-300">
+                            <td class="p-4 text-sm font-black text-slate-800 uppercase">TOTAL GÉNÉRAL</td>
+                            <td class="p-4 text-sm font-black text-blue-700 text-right" id="dashTotalAE">0,00 €</td>
+                            <td class="p-4 text-sm font-black text-emerald-700 text-right" id="dashTotalDC">0,00 €</td>
+                            <td class="p-4 text-sm font-black text-slate-800 text-right" id="dashTotalGap">0,00 €</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="bg-slate-50 p-4 border-t border-slate-200 flex justify-between items-center text-xs">
+                <span class="font-bold text-slate-500">Base de calcul (Volume d'EJ) : <span id="dashBaseSummary" class="text-slate-800">0,00 €</span></span>
+                <span class="font-bold text-slate-500">Consommation : <span id="dashDcPercent" class="text-emerald-600">0%</span></span>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL PARAMÈTRES DE PROJET (CRÉATION/ÉDITION) -->
+    <div id="projectModal" class="fixed inset-0 bg-slate-900/70 hidden z-[150] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                </div>
+                <div>
+                    <h3 class="font-black text-xl text-slate-800" id="projModalHeader">Nouveau Projet</h3>
+                    <p class="text-xs text-slate-400 font-medium">Configuration globale du projet</p>
+                </div>
+            </div>
+
+            <div class="space-y-5 mb-8">
+                <div>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du projet</label>
+                    <input type="text" id="projModalTitle" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-blue-500 focus:ring-0 outline-none transition-colors" placeholder="Ex: Budget COZAC Principal">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button onclick="closeProjectModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
+                <button onclick="saveProjectModal()" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg hover:bg-blue-700 active:scale-95 transition-all">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL GÉNÉRIQUE (ALERTE / CONFIRMATION) -->
+    <div id="genericDialogModal" class="fixed inset-0 bg-slate-900/70 hidden z-[200] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm transform transition-all border border-slate-100">
+            <h3 id="genericDialogTitle" class="font-black text-xl text-slate-800 mb-4 flex items-center gap-2">
+                <svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                Message
+            </h3>
+            <p id="genericDialogMessage" class="text-sm text-slate-600 font-medium mb-8 leading-relaxed"></p>
+            <div class="flex justify-end gap-3">
+                <button id="genericDialogCancel" onclick="closeGenericDialog()" class="px-6 py-3 text-slate-500 bg-slate-100 text-xs font-black uppercase rounded-xl hover:bg-slate-200 transition-colors hidden">Annuler</button>
+                <button id="genericDialogConfirm" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL PARAMÈTRES D'AFFICHAGE -->
+    <div id="displaySettingsModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-sm transform transition-all">
+            <div class="flex justify-between items-center mb-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center text-slate-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    </div>
+                    <h3 class="font-black text-lg text-slate-800">Affichage</h3>
+                </div>
+                <button onclick="closeDisplaySettings()" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+
+            <div class="space-y-6 mb-8">
+                <div>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2 flex justify-between">
+                        <span>Hauteur globale des lignes</span>
+                        <span id="rowHeightLabel" class="text-blue-600 font-bold">45px</span>
+                    </label>
+                    <input type="range" id="rowHeightSlider" min="20" max="100" step="5" value="45" class="w-full accent-blue-600 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer" oninput="updateRowHeightPreview(this.value)" onchange="applyRowHeight(this.value)">
+                    <p class="text-[10px] text-slate-400 mt-1">Ajuste l'espacement vertical de toutes les cellules.</p>
+                </div>
+                
+                <hr class="border-slate-100">
+
+                <div>
+                    <p class="text-xs font-bold text-slate-600 mb-2">Astuce redimensionnement</p>
+                    <p class="text-[11px] text-slate-500 mb-4">Vous pouvez ajuster la largeur de chaque colonne en <b>glissant la petite barre droite</b> dans les en-têtes du tableau.</p>
+                    <button onclick="resetDisplaySettings()" class="w-full py-2.5 bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-800 text-xs font-black uppercase rounded-xl transition-colors border border-slate-200">
+                        Rétablir les largeurs par défaut
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex justify-end">
+                <button onclick="closeDisplaySettings()" class="px-8 py-3 bg-slate-800 text-white text-xs font-black uppercase rounded-xl shadow-lg hover:bg-slate-900 active:scale-95 transition-all w-full">Fermer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL OPTIONS IMPORT EXCEL -->
+    <div id="importOptionsModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                </div>
+                <div>
+                    <h3 class="font-black text-xl text-slate-800">Options d'importation</h3>
+                    <p class="text-xs text-slate-400 font-medium">Sélectionnez les critères d'intégration</p>
+                </div>
+            </div>
+
+            <div class="space-y-4 mb-8">
+                <label class="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
+                    <input type="checkbox" id="importClosed" class="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500">
+                    <div>
+                        <span class="text-sm font-bold text-slate-700 block">Inclure les EJ "Clôturés"</span>
+                        <span class="text-[11px] text-slate-400 font-medium">S'ils existent déjà, leur disponible sera forcé à 0 et surligné en rouge.</span>
+                    </div>
+                </label>
+
+                <label class="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
+                    <input type="checkbox" id="importZeroAvailable" class="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500">
+                    <div>
+                        <span class="text-sm font-bold text-slate-700 block">Inclure les EJ avec Disponible à 0 €</span>
+                        <span class="text-[11px] text-slate-400 font-medium">Par défaut, ils sont filtrés lors des nouvelles créations.</span>
+                    </div>
+                </label>
+
+                <div class="pt-2">
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Fichier Excel (.xlsx, .xls, .csv)</label>
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" onchange="importExcel(event)">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button onclick="closeImportModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
+                <button onclick="executeExcelImport()" class="px-8 py-3 bg-emerald-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-emerald-200 hover:bg-emerald-700 active:scale-95 transition-all">Lancer l'import</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL NOUVEAU POSTE OPERATIONNEL -->
+    <div id="newSheetModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                </div>
+                <div>
+                    <h3 class="font-black text-xl text-slate-800">Nouveau Poste</h3>
+                    <p class="text-xs text-slate-400 font-medium">Créer un nouveau poste opérationnel</p>
+                </div>
+            </div>
+
+            <div class="space-y-5 mb-8">
+                <div>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du poste</label>
+                    <input type="text" id="newSheetNameInput" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors" placeholder="Ex: 2944400.6010">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Compte associé</label>
+                    <select id="newSheetCategorySelect" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors cursor-pointer appearance-none bg-white">
+                        <option value="601">Compte 601</option>
+                        <option value="604">Compte 604</option>
+                        <option value="6048">Compte 6048</option>
+                        <option value="605" selected>Compte 605</option>
+                        <option value="606">Compte 606</option>
+                        <option value="61">Compte 61</option>
+                        <option value="62">Compte 62</option>
+                        <option value="63">Compte 63</option>
+                        <option value="65">Compte 65</option>
+                        <option value="Hors COZAC">Hors COZAC</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <button onclick="closeNewSheetModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
+                <button onclick="confirmAddSheet()" class="px-8 py-3 bg-slate-800 text-white text-xs font-black uppercase rounded-xl shadow-lg hover:bg-slate-900 active:scale-95 transition-all">Créer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL SYNTHÈSE COMPTE -->
+    <div id="accountSummaryModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-4xl transform transition-all flex flex-col max-h-[90vh]">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-2xl text-slate-800" id="accountSummaryTitle">Synthèse du Compte</h3>
+                        <p class="text-xs text-slate-400 font-medium">Cliquez sur un montant annuel pour voir le détail par poste.</p>
+                    </div>
+                </div>
+                <button onclick="closeAccountSummaryModal()" class="p-2 text-slate-400 hover:text-slate-700 bg-slate-100 rounded-full">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="flex flex-col lg:flex-row gap-8 overflow-hidden h-full">
+                <!-- Tableau des Années -->
+                <div class="flex-1 overflow-y-auto pr-2 border-r border-slate-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="sticky top-0 bg-white">
+                            <tr class="border-b-2 border-slate-200">
+                                <th class="p-3 text-xs font-black text-slate-500 uppercase tracking-wider">Année</th>
+                                <th class="p-3 text-xs font-black text-blue-600 uppercase tracking-wider text-right">AE Total</th>
+                                <th class="p-3 text-xs font-black text-emerald-600 uppercase tracking-wider text-right">DC Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accountSummaryBody"></tbody>
+                        <tfoot class="sticky bottom-0 bg-white border-t-2 border-slate-200 shadow-[0_-10px_10px_-10px_rgba(0,0,0,0.1)]">
+                            <tr>
+                                <td class="p-3 text-sm font-black text-slate-800 uppercase">Total</td>
+                                <td class="p-3 text-sm font-black text-blue-700 text-right" id="accTotalAE">0,00 €</td>
+                                <td class="p-3 text-sm font-black text-emerald-700 text-right" id="accTotalDC">0,00 €</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <!-- Panneau de Détail -->
+                <div class="flex-1 overflow-y-auto pl-2 bg-slate-50 p-4 rounded-xl hidden" id="accountDetailPanel">
+                    <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-2">
+                        <h4 class="font-black text-slate-700 uppercase tracking-widest text-sm" id="detailPanelTitle">Détail</h4>
+                        <button onclick="document.getElementById('accountDetailPanel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
+                    </div>
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200">
+                                <th class="py-2 text-xs font-bold text-slate-500 uppercase">Poste Opérationnel</th>
+                                <th class="py-2 text-xs font-bold text-slate-500 uppercase text-right">Montant</th>
+                            </tr>
+                        </thead>
+                        <tbody id="accountDetailBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL REPARTITION SIMPLIFIEE -->
+    <div id="distributeModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg transform transition-all flex flex-col max-h-[90vh]">
+            <div class="flex items-center gap-4 mb-6 shrink-0">
+                <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                </div>
+                <div>
+                    <h3 class="font-black text-xl text-slate-800">Répartition Simplifiée</h3>
+                    <p class="text-xs text-slate-500 font-medium">À distribuer : <span class="font-bold text-slate-700" id="distAmountDisplay">0,00 €</span></p>
+                </div>
+            </div>
+            <div class="mb-6 shrink-0">
+                <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-3">MODE DE RÉPARTITION</label>
+                <div class="flex gap-4">
+                    <label class="flex items-center gap-2 cursor-pointer border border-slate-200 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
+                        <input type="radio" name="distMethod" value="linear" class="w-4 h-4 text-blue-600 focus:ring-blue-500" checked>
+                        <span class="text-sm font-bold text-slate-700">Linéaire (Égal)</span>
+                    </label>
+                    <label class="flex items-center gap-2 cursor-pointer border border-slate-200 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
+                        <input type="radio" name="distMethod" value="bell" class="w-4 h-4 text-blue-600 focus:ring-blue-500">
+                        <span class="text-sm font-bold text-slate-700">En cloche</span>
+                    </label>
+                </div>
+            </div>
+            <div class="flex justify-between items-center mb-2 shrink-0">
+                <label class="text-xs font-black text-slate-500 uppercase tracking-widest">CIBLER LES MOIS</label>
+                <div class="space-x-3">
+                    <button type="button" onclick="selectAllDistMonths(true)" class="text-[10px] font-black text-blue-600 uppercase hover:underline">TOUT COCHER</button>
+                    <button type="button" onclick="selectAllDistMonths(false)" class="text-[10px] font-black text-slate-400 uppercase hover:underline">TOUT DÉCOCHER</button>
+                </div>
+            </div>
+            <div class="overflow-y-auto flex-grow border border-slate-200 rounded-xl p-4 mb-6" id="distMonthsList"></div>
+            <div class="flex justify-between items-center shrink-0">
+                <button type="button" onclick="closeDistributeModal()" class="px-6 py-3 text-slate-500 text-xs font-black uppercase hover:text-slate-800 transition-colors">ANNULER</button>
+                <button type="button" onclick="executeDistribution()" class="px-8 py-3 bg-amber-500 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-amber-200 hover:bg-amber-600 active:scale-95 transition-all">APPLIQUER LA RÉPARTITION</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL COMMENTAIRES -->
+    <div id="commentModal" class="fixed inset-0 bg-slate-900/70 hidden z-[100] flex items-center justify-center backdrop-blur-md p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002-2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                </div>
+                <h3 class="font-black text-2xl text-slate-800">Note explicative</h3>
+            </div>
+            <textarea id="commentInput" rows="5" class="w-full border-2 border-slate-100 rounded-2xl p-5 text-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none mb-6 font-medium text-slate-700" placeholder="Saisissez vos justifications, détails ou alertes ici..."></textarea>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeCommentModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600">Annuler</button>
+                <button onclick="saveComment()" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="commentTooltip" class="fixed bg-slate-800 text-white text-[11px] px-4 py-3 rounded-xl shadow-2xl hidden max-w-sm break-words border border-slate-700 font-medium z-[1000] no-print"></div>
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-8 py-4 rounded-2xl shadow-2xl transition-all duration-500 z-[120] text-[11px] font-black uppercase tracking-widest opacity-0 pointer-events-none no-print"></div>
+
+    <!-- MODULE CLOUD SYNCHRONISATION -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window.isCloudReady = false;
+        window.lastSaveTimestamp = 0;
+
+        async function initCloud() {
+            // --- POUR VOTRE HÉBERGEMENT SUR GITHUB PAGES ---
+            // Le jour où vous mettrez cette app sur GitHub, remplacez le "null" ci-dessous 
+            // par la configuration fournie par votre propre projet Firebase (Gratuit).
+            // Exemple: const myFirebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", ... };
+
+
+
+
+// Your web app's Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyAKLJdX93S_z0p0bI2l9c0ukFfcrdUFcL4",
+  authDomain: "myfirebaseconfig-928c6.firebaseapp.com",
+  projectId: "myfirebaseconfig-928c6",
+  storageBucket: "myfirebaseconfig-928c6.firebasestorage.app",
+  messagingSenderId: "108048758100",
+  appId: "1:108048758100:web:305a5c7dd85428cc39c4c1"
+};
+
+
+            let firebaseConfig = myFirebaseConfig;
+            let useCanvasCloud = false;
+
+            // Détection automatique de cet environnement de test (Sera ignoré sur GitHub)
+            if (typeof __firebase_config !== 'undefined' && !firebaseConfig) {
+                firebaseConfig = JSON.parse(__firebase_config);
+                useCanvasCloud = true;
+            }
+
+            if (!firebaseConfig) {
+                console.log("Stockage Cloud non configuré. Mode Local actif.");
+                const s = document.getElementById('saveStatus');
+                s.innerText = "Mode Local";
+                s.className = "text-[10px] px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-bold uppercase tracking-widest";
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+                
+                if (useCanvasCloud && typeof __initial_auth_token !== 'undefined') {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                if (!auth.currentUser) return;
+                const userId = auth.currentUser.uid;
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'cozac-budget-github';
+
+                window.cloudDocRef = doc(db, 'artifacts', appId, 'users', userId, 'cozac_data', 'main_save');
+                window.isCloudReady = true;
+                
+                const s = document.getElementById('saveStatus');
+                s.innerText = "☁️ Connecté";
+                s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
+
+                // Écoute de la base de données en temps réel pour synchroniser les autres appareils
+                onSnapshot(window.cloudDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        if (data.payload && data.timestamp > window.lastSaveTimestamp) {
+                            if (window.loadFromCloud) window.loadFromCloud(data.payload);
+                        }
+                    }
+                }, (error) => {
+                    console.error("Erreur de synchronisation cloud", error);
+                });
+
+            } catch(e) {
+                console.error("Erreur d'initialisation Cloud:", e);
+            }
+        }
+
+        window.executeCloudSave = async function(payloadStr) {
+            if (!window.cloudDocRef) return false;
+            try {
+                window.lastSaveTimestamp = Date.now();
+                await setDoc(window.cloudDocRef, {
+                    payload: payloadStr,
+                    timestamp: window.lastSaveTimestamp,
+                    updatedAt: new Date().toISOString()
+                });
+                return true;
+            } catch(e) {
+                console.error("Erreur lors de la sauvegarde Cloud", e);
+                return false;
+            }
+        };
+
+        initCloud();
+    </script>
+
+    <script>
+        let projects = [];
+        let currentProjectIndex = 0;
+        let currentSheetId = '';
+        let hasChanges = false;
+        let activeCommentTarget = null;
+        let activeDistributeRowId = null;
+        
+        let configStartYear = new Date().getFullYear();
+        let configStartMonth = new Date().getMonth() + 1; 
+        let currentTimeline = []; 
+
+        let tempImportData = null;
+        let tempImportColMap = null;
+        
+        const STORAGE_KEY = 'cozac_budget_v10_final';
+        
+        // Configuration de base des largeurs par défaut (pour la réinitialisation)
+        const DEFAULT_DISPLAY_CONFIG = {
+            'w_ej': 110, 'w_obj': 260, 'w_tiers': 220, 
+            'w_montant': 110, 'w_dispo': 110, 'w_somme': 90, 
+            'month_col_width': 115, 'row_min_height': 45
+        };
+        let currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG};
+
+        const numFormat = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const euroFormat = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' });
+        const moisNoms = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+        const moisNomsCourts = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+
+        // Remplacement complet des dialogues natifs
+        let confirmCallback = null;
+
+        function customAlert(message) {
+            document.getElementById('genericDialogTitle').innerHTML = '<svg class="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg> Information';
+            document.getElementById('genericDialogMessage').innerText = message;
+            document.getElementById('genericDialogCancel').classList.add('hidden');
+            document.getElementById('genericDialogModal').classList.remove('hidden');
+            document.getElementById('genericDialogConfirm').onclick = closeGenericDialog;
+        }
+
+        function customConfirm(message, callback) {
+            document.getElementById('genericDialogTitle').innerHTML = '<svg class="w-6 h-6 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg> Confirmation';
+            document.getElementById('genericDialogMessage').innerText = message;
+            document.getElementById('genericDialogCancel').classList.remove('hidden');
+            document.getElementById('genericDialogModal').classList.remove('hidden');
+            confirmCallback = callback;
+            document.getElementById('genericDialogConfirm').onclick = () => {
+                closeGenericDialog();
+                if (confirmCallback) confirmCallback();
+            };
+        }
+
+        function closeGenericDialog() {
+            document.getElementById('genericDialogModal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        function fmt(v) { return v === 0 || isNaN(v) ? "0,00" : numFormat.format(v); }
+        function parse(s) { 
+            if (typeof s === 'number') return isNaN(s) ? 0 : s;
+            return parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) || 0; 
+        }
+        function normalizeStr(str) {
+            if(!str) return '';
+            return str.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        }
+        function formatDate(isoString) {
+            if (!isoString) return '';
+            const d = new Date(isoString);
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+
+        function tip(el) {
+            if (el.parentNode.classList.contains('has-comment')) {
+                const t = document.getElementById('commentTooltip');
+                t.innerText = el.parentNode.title;
+                t.classList.remove('hidden');
+                const r = el.getBoundingClientRect();
+                t.style.top = (r.top - 45) + 'px'; t.style.left = r.left + 'px';
+            }
+        }
+        function untip() { document.getElementById('commentTooltip').classList.add('hidden'); }
+
+        let isResizingCol = false;
+        let currentResizerCol = null;
+        let startXCol, startWidthCol;
+
+        function initResizers() {
+            document.addEventListener('mousedown', (e) => {
+                if (e.target.classList.contains('col-resizer')) {
+                    isResizingCol = true;
+                    currentResizerCol = e.target;
+                    startXCol = e.pageX;
+                    
+                    const colKey = currentResizerCol.dataset.col;
+                    const cssVar = colKey === 'month' ? '--month-col-width' : `--w-${colKey}`;
+                    startWidthCol = parseInt(getComputedStyle(document.documentElement).getPropertyValue(cssVar)) || 100;
+                    
+                    currentResizerCol.classList.add('active');
+                    document.body.style.cursor = 'col-resize';
+                    document.body.style.userSelect = 'none'; // Empêche la sélection de texte pdt le drag
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!isResizingCol) return;
+                const diff = e.pageX - startXCol;
+                const newWidth = Math.max(50, startWidthCol + diff); // Largeur min : 50px
+                
+                const colKey = currentResizerCol.dataset.col;
+                const cssVar = colKey === 'month' ? '--month-col-width' : `--w-${colKey}`;
+                
+                document.documentElement.style.setProperty(cssVar, `${newWidth}px`);
+                
+                // Mettre à jour l'objet config
+                const configKey = colKey === 'month' ? 'month_col_width' : `w_${colKey}`;
+                currentDisplayConfig[configKey] = newWidth;
+            });
+
+            document.addEventListener('mouseup', () => {
+                if (isResizingCol) {
+                    isResizingCol = false;
+                    currentResizerCol.classList.remove('active');
+                    currentResizerCol = null;
+                    document.body.style.cursor = '';
+                    document.body.style.userSelect = '';
+                    markChanged(); // Indique qu'il y a eu un changement à sauvegarder
+                }
+            });
+        }
+
+        function openDisplaySettings() {
+            document.getElementById('rowHeightSlider').value = currentDisplayConfig.row_min_height;
+            document.getElementById('rowHeightLabel').innerText = currentDisplayConfig.row_min_height + 'px';
+            document.getElementById('displaySettingsModal').classList.remove('hidden');
+        }
+        function closeDisplaySettings() {
+            document.getElementById('displaySettingsModal').classList.add('hidden');
+        }
+        function updateRowHeightPreview(val) {
+            document.getElementById('rowHeightLabel').innerText = val + 'px';
+            document.documentElement.style.setProperty('--row-min-height', `${val}px`);
+        }
+        function applyRowHeight(val) {
+            currentDisplayConfig.row_min_height = parseInt(val);
+            markChanged();
+        }
+        function resetDisplaySettings() {
+            currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG};
+            applyDisplayConfig();
+            document.getElementById('rowHeightSlider').value = currentDisplayConfig.row_min_height;
+            document.getElementById('rowHeightLabel').innerText = currentDisplayConfig.row_min_height + 'px';
+            markChanged();
+            showToast("Dimensions réinitialisées");
+        }
+        function applyDisplayConfig() {
+            const root = document.documentElement;
+            root.style.setProperty('--w-ej', `${currentDisplayConfig.w_ej}px`);
+            root.style.setProperty('--w-obj', `${currentDisplayConfig.w_obj}px`);
+            root.style.setProperty('--w-tiers', `${currentDisplayConfig.w_tiers}px`);
+            root.style.setProperty('--w-montant', `${currentDisplayConfig.w_montant}px`);
+            root.style.setProperty('--w-dispo', `${currentDisplayConfig.w_dispo}px`);
+            root.style.setProperty('--w-somme', `${currentDisplayConfig.w_somme}px`);
+            root.style.setProperty('--month-col-width', `${currentDisplayConfig.month_col_width}px`);
+            root.style.setProperty('--row-min-height', `${currentDisplayConfig.row_min_height}px`);
+        }
+
+        function init() {
+            initTimelineControls();
+            initResizers();
+
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if(parsed.projects) {
+                         projects = parsed.projects;
+                         if(parsed.config) {
+                             configStartYear = parsed.config.startYear || new Date().getFullYear();
+                             configStartMonth = parsed.config.startMonth || (new Date().getMonth() + 1);
+                         }
+                         if(parsed.displayConfig) {
+                             currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
+                         }
+                    } else {
+                        projects = parsed;
+                        migrateOldDataToAbsoluteKeys(projects);
+                    }
+                } catch(e) { resetToDefault(); }
+            } else { resetToDefault(); }
+
+            if (!projects || !projects.length) resetToDefault();
+            
+            applyDisplayConfig(); // Applique les largeurs sauvegardées
+            syncTimelineControls();
+            buildTimeline();
+            
+            currentProjectIndex = 0;
+            if(projects[0] && projects[0].sheets && projects[0].sheets.length > 0) currentSheetId = projects[0].sheets[0].id;
+            else currentSheetId = null;
+            
+            refreshAllUI();
+
+            window.addEventListener('beforeunload', (e) => {
+                if (hasChanges) { e.preventDefault(); e.returnValue = ''; }
+            });
+
+            document.addEventListener('contextmenu', e => {
+                const input = e.target.closest('input[data-type]');
+                if (input) {
+                    e.preventDefault();
+                    openCommentModal(input.dataset.rowId, input.dataset.type, input.dataset.monthKey);
+                    return;
+                }
+                if (e.target.classList.contains('cursor-context-menu') && e.target.dataset.action === 'distribute') {
+                    e.preventDefault(); openDistributeModal(e.target.dataset.rowId); return;
+                }
+                const accountTab = e.target.closest('.account-tab');
+                if (accountTab) {
+                    e.preventDefault(); openAccountSummaryModal(accountTab.dataset.category); return;
+                }
+            });
+            
+            const tabsList = document.getElementById('tabsGroupsList');
+            tabsList.addEventListener('wheel', (evt) => {
+                if(evt.deltaY !== 0) { evt.preventDefault(); tabsList.scrollLeft += evt.deltaY; }
+            });
+        }
+
+        function migrateOldDataToAbsoluteKeys(projs) {
+            projs.forEach(p => p.sheets.forEach(s => {
+                if (!s.category) s.category = 'Hors COZAC';
+                s.budgetData.forEach(r => {
+                    if (Array.isArray(r.ae)) {
+                        const newAE = {}, newDC = {}, newAEC = {}, newDCC = {};
+                        let m = configStartMonth, y = configStartYear, idx = 0;
+                        for(; m <= 12; m++) {
+                            const k = `m_${y}_${String(m).padStart(2,'0')}`;
+                            newAE[k] = r.ae[idx] || 0; newDC[k] = r.dc[idx] || 0;
+                            newAEC[k] = r.aeComments?.[idx] || ''; newDCC[k] = r.dcComments?.[idx] || ''; idx++;
+                        }
+                        y++;
+                        for(m = 1; m <= 12; m++) {
+                            const k = `m_${y}_${String(m).padStart(2,'0')}`;
+                            newAE[k] = r.ae[idx] || 0; newDC[k] = r.dc[idx] || 0;
+                            newAEC[k] = r.aeComments?.[idx] || ''; newDCC[k] = r.dcComments?.[idx] || ''; idx++;
+                        }
+                        y++;
+                        for(; y <= configStartYear + 10; y++) {
+                            const k = `y_${y}`;
+                            newAE[k] = r.ae[idx] || 0; newDC[k] = r.dc[idx] || 0;
+                            newAEC[k] = r.aeComments?.[idx] || ''; newDCC[k] = r.dcComments?.[idx] || ''; idx++;
+                        }
+                        const kb = 'y_beyond';
+                        newAE[kb] = r.ae[idx] || 0; newDC[kb] = r.dc[idx] || 0;
+                        newAEC[kb] = r.aeComments?.[idx] || ''; newDCC[kb] = r.dcComments?.[idx] || '';
+                        r.ae = newAE; r.dc = newDC; r.aeComments = newAEC; r.dcComments = newDCC;
+                    }
+                });
+            }));
+        }
+
+        function resetToDefault() {
+            projects = [{ name: 'Budget COZAC Principal', sheets: [] }];
+            configStartYear = new Date().getFullYear();
+            configStartMonth = new Date().getMonth() + 1;
+            currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG};
+        }
+
+        function initTimelineControls() {
+            const mSel = document.getElementById('startMonthSelect');
+            mSel.innerHTML = moisNoms.map((m, i) => `<option value="${i+1}">${m}</option>`).join('');
+            const ySel = document.getElementById('startYearSelect');
+            let yHtml = '';
+            for(let y = new Date().getFullYear() - 2; y <= 2060; y++) yHtml += `<option value="${y}">${y}</option>`;
+            ySel.innerHTML = yHtml;
+        }
+        
+        function syncTimelineControls() {
+            document.getElementById('startMonthSelect').value = configStartMonth;
+            document.getElementById('startYearSelect').value = configStartYear;
+        }
+        
+        function updateTimelineConfig() {
+            configStartMonth = parseInt(document.getElementById('startMonthSelect').value);
+            configStartYear = parseInt(document.getElementById('startYearSelect').value);
+            buildTimeline(); renderDynamicHeaders(); renderTable(); markChanged();
+        }
+
+        function buildTimeline() {
+            currentTimeline = [];
+            for (let m = configStartMonth; m <= 12; m++) currentTimeline.push({ key: `m_${configStartYear}_${String(m).padStart(2,'0')}`, label: `${moisNomsCourts[m-1]} ${String(configStartYear).slice(-2)}`, group: `ANNÉE ${configStartYear}`, groupClass: 'bg-blue-50 text-blue-800 border-blue-200', colClass: 'bg-2026', isYearEnd: m === 12, type: 'month', year: configStartYear });
+            const yearN1 = configStartYear + 1;
+            for (let m = 1; m <= 12; m++) currentTimeline.push({ key: `m_${yearN1}_${String(m).padStart(2,'0')}`, label: `${moisNomsCourts[m-1]} ${String(yearN1).slice(-2)}`, group: `ANNÉE ${yearN1}`, groupClass: 'bg-indigo-50 text-indigo-800 border-indigo-200', colClass: 'bg-2027', isYearEnd: m === 12, type: 'month', year: yearN1 });
+            const lastYear = configStartYear + 10;
+            for (let y = configStartYear + 2; y <= lastYear; y++) currentTimeline.push({ key: `y_${y}`, label: `${y}`, group: 'ANNÉES ULTÉRIEURES', groupClass: 'bg-slate-100 text-slate-800 border-slate-300', colClass: 'bg-future', isYearEnd: false, type: 'year', year: y });
+            currentTimeline.push({ key: `y_beyond`, label: '+', group: 'ANNÉES ULTÉRIEURES', groupClass: 'bg-slate-100 text-slate-800 border-slate-300', colClass: 'bg-future', isYearEnd: true, type: 'beyond', year: 'beyond' });
+        }
+
+        function renderDynamicHeaders() {
+            const thead = document.getElementById('tableHead');
+            
+            let groupHtml = ''; let currentGroup = ''; let groupSpan = 0; let groupClass = '';
+            currentTimeline.forEach((col) => {
+                if(col.group !== currentGroup) {
+                    if(groupSpan > 0) groupHtml += `<th colspan="${groupSpan}" class="${groupClass} text-[11px] font-black uppercase tracking-[0.2em] year-end border-b-2 p-2">${currentGroup}</th>`;
+                    currentGroup = col.group; groupClass = col.groupClass; groupSpan = 1;
+                } else groupSpan++;
+            });
+            if(groupSpan > 0) groupHtml += `<th colspan="${groupSpan}" class="${groupClass} text-[11px] font-black uppercase tracking-[0.2em] border-b-2 p-2">${currentGroup}</th>`;
+
+            let colHtml = '';
+            // Les mois partagent une seule variable css, on utilise 'month' pour le data-col
+            currentTimeline.forEach(col => {
+                colHtml += `<th class="month-col ${col.colClass} ${col.isYearEnd ? 'year-end' : ''}">
+                                ${col.label}
+                                <div class="col-resizer" data-col="month" title="Redimensionner les mois"></div>
+                            </th>`;
+            });
+
+            thead.innerHTML = `
+                <tr class="h-[42px]">
+                    <th rowspan="2" class="sticky-col sticky-ej" style="width: var(--w-ej); position: sticky; left: 0; z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-left">EJ</div>
+                        <div class="col-resizer" data-col="ej" title="Redimensionner la colonne EJ"></div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-obj" style="width: var(--w-obj); position: sticky; left: var(--w-ej); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-left">Objet</div>
+                        <div class="col-resizer" data-col="obj" title="Redimensionner la colonne Objet"></div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-tiers" style="width: var(--w-tiers); position: sticky; left: calc(var(--w-ej) + var(--w-obj)); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-left">Raison sociale du tiers</div>
+                        <div class="col-resizer" data-col="tiers" title="Redimensionner la colonne Tiers"></div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-montant" style="width: var(--w-montant); position: sticky; left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers)); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right">Montant total (€)</div>
+                        <div class="col-resizer" data-col="montant" title="Redimensionner"></div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-dispo" style="width: var(--w-dispo); position: sticky; left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant)); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-right" title="Clic droit pour répartir">Disponible (€)</div>
+                        <div class="col-resizer" data-col="dispo" title="Redimensionner"></div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-flux bg-slate-50" style="width: var(--w-flux); position: sticky; left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant) + var(--w-dispo)); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-500 text-center">Flux</div>
+                    </th>
+                    <th rowspan="2" class="sticky-col sticky-somme bg-slate-100" style="width: var(--w-somme); position: sticky; left: calc(var(--w-ej) + var(--w-obj) + var(--w-tiers) + var(--w-montant) + var(--w-dispo) + var(--w-flux)); z-index: 40;">
+                        <div class="px-2 text-[10px] font-black uppercase tracking-widest text-slate-600 text-center">Somme Saisie</div>
+                        <div class="col-resizer" data-col="somme" title="Redimensionner"></div>
+                    </th>
+                    ${groupHtml}
+                    <th rowspan="2" class="w-[50px] no-print"></th>
+                </tr>
+                <tr class="bg-slate-50 text-[10px] text-slate-500 h-10 border-b border-slate-200">
+                    ${colHtml}
+                </tr>
+            `;
+            
+            const tfoot = document.getElementById('tableFoot');
+            tfoot.innerHTML = `
+                <tr class="bg-blue-50">
+                    <td colspan="3" class="sticky-col sticky-ej px-4 py-4 text-xs font-black uppercase text-right border-t border-blue-200 text-blue-900">
+                        TOTAL ENGAGEMENTS (AE)
+                    </td>
+                    <td class="sticky-col sticky-montant px-2 text-right text-sm font-black text-blue-900 border-r border-t border-slate-200 bg-blue-50" id="footerTotalBase">0,00</td>
+                    <td class="sticky-col sticky-dispo px-2 text-right text-sm font-black text-emerald-700 border-r border-t border-slate-200 bg-blue-50" id="footerTotalDispo">0,00</td>
+                    <td class="sticky-col sticky-flux text-center text-[10px] font-black text-blue-600 border-r border-t border-slate-200 bg-blue-100/50">Σ AE</td>
+                    <td class="sticky-col sticky-somme px-2 text-right text-sm font-black text-blue-900 border-r border-t border-slate-200 bg-blue-100/50" id="footerTotalSommeAE">0,00</td>
+                    <td colspan="${currentTimeline.length}" class="p-0 border-t border-slate-200">
+                        <div id="aeTotalsRow" class="flex h-full bg-blue-50/50 w-full min-w-max"></div>
+                    </td>
+                    <td class="no-print border-t border-slate-200"></td>
+                </tr>
+                <tr class="bg-emerald-50">
+                    <td colspan="3" class="sticky-col sticky-ej px-4 py-4 text-xs font-black uppercase text-right border-t border-emerald-200 text-emerald-900">
+                        TOTAL PAIEMENTS (DC)
+                    </td>
+                    <td class="sticky-col sticky-montant px-2 text-right text-xs font-bold text-slate-400 border-r border-t border-slate-200 bg-emerald-50">-</td>
+                    <td class="sticky-col sticky-dispo px-2 text-right text-xs font-bold text-slate-400 border-r border-t border-slate-200 bg-emerald-50">-</td>
+                    <td class="sticky-col sticky-flux text-center text-[10px] font-black text-emerald-600 border-r border-t border-slate-200 bg-emerald-100/50">Σ DC</td>
+                    <td class="sticky-col sticky-somme px-2 text-right text-sm font-black text-emerald-700 border-r border-t border-slate-200 bg-emerald-100/50" id="footerTotalSommeDC">0,00</td>
+                    <td colspan="${currentTimeline.length}" class="p-0 border-t border-slate-200">
+                        <div id="dcTotalsRow" class="flex h-full bg-emerald-50/50 w-full min-w-max"></div>
+                    </td>
+                    <td class="no-print border-t border-slate-200"></td>
+                </tr>
+            `;
+        }
+
+        function refreshAllUI() {
+            renderProjectSelector(); 
+            renderTabs(); 
+            renderDynamicHeaders();
+
+            const sheets = getActiveSheets();
+            if (!sheets || sheets.length === 0) {
+                document.getElementById('emptyStateMessage').classList.remove('hidden');
+                document.getElementById('tableBody').innerHTML = '';
+                document.getElementById('currentSheetTitle').value = '';
+                document.getElementById('currentSheetTitle').disabled = true;
+                calculateTotals();
+            } else {
+                document.getElementById('emptyStateMessage').classList.add('hidden');
+                document.getElementById('currentSheetTitle').disabled = false;
+                renderTable();
+            }
+        }
+
+        function getActiveSheets() { return projects[currentProjectIndex] ? (projects[currentProjectIndex].sheets || []) : []; }
+        function renderProjectSelector() {
+            document.getElementById('projectSelector').innerHTML = projects.map((p, i) => `<option value="${i}" ${i == currentProjectIndex ? 'selected' : ''}>${p.name}</option>`).join('');
+        }
+        function switchProject(idx) {
+            currentProjectIndex = parseInt(idx);
+            currentSheetId = projects[currentProjectIndex].sheets?.length > 0 ? projects[currentProjectIndex].sheets[0].id : null;
+            refreshAllUI();
+        }
+
+        let editingProjectMode = 'new';
+        
+        function openProjectModal(mode) {
+            editingProjectMode = mode;
+            const titleInput = document.getElementById('projModalTitle');
+            
+            if (mode === 'edit') {
+                const p = projects[currentProjectIndex];
+                titleInput.value = p.name || '';
+                document.getElementById('projModalHeader').innerText = 'Renommer le Projet';
+            } else {
+                titleInput.value = '';
+                document.getElementById('projModalHeader').innerText = 'Nouveau Projet';
+            }
+            document.getElementById('projectModal').classList.remove('hidden');
+            setTimeout(() => titleInput.focus(), 100);
+        }
+
+        function closeProjectModal() {
+            document.getElementById('projectModal').classList.add('hidden');
+        }
+
+        function saveProjectModal() {
+            const name = document.getElementById('projModalTitle').value.trim();
+            if (!name) return customAlert("Le nom du projet est requis pour valider la création ou modification.");
+
+            if (editingProjectMode === 'new') {
+                projects.push({ name: name, sheets: [] });
+                currentProjectIndex = projects.length - 1; 
+                currentSheetId = null; 
+                showToast(`Projet "${name}" créé avec succès`);
+            } else {
+                projects[currentProjectIndex].name = name;
+                showToast(`Projet mis à jour avec succès`);
+            }
+            closeProjectModal();
+            markChanged(); 
+            refreshAllUI();
+        }
+
+        function deleteProject() {
+            if (projects.length <= 1) return customAlert("Impossible de supprimer : Il doit rester au moins un projet.");
+            
+            customConfirm("Attention : Supprimer ce projet effacera tous les onglets associés. Voulez-vous continuer ?", () => {
+                projects.splice(currentProjectIndex, 1);
+                currentProjectIndex = 0;
+                currentSheetId = projects[0].sheets?.length > 0 ? projects[0].sheets[0].id : null;
+                markChanged(); 
+                refreshAllUI();
+                showToast("Projet supprimé.");
+            });
+        }
+
+        function renderTabs() {
+            const list = document.getElementById('tabsGroupsList');
+            const sheets = getActiveSheets();
+            if (sheets.length === 0) { list.innerHTML = ''; return; }
+            if (!sheets.find(s => s.id === currentSheetId)) currentSheetId = sheets[0].id;
+
+            const groups = {};
+            sheets.forEach(s => {
+                const cat = s.category || 'Hors COZAC';
+                if (!groups[cat]) groups[cat] = []; groups[cat].push(s);
+            });
+
+            const sortedCats = Object.keys(groups).sort((a, b) => {
+                if (a === 'Hors COZAC') return 1; if (b === 'Hors COZAC') return -1;
+                return a.localeCompare(b, undefined, { numeric: true });
+            });
+
+            let html = '';
+            sortedCats.forEach(cat => {
+                const catName = cat === 'Hors COZAC' ? 'Hors Catégorie COZAC' : 'Compte ' + cat;
+                html += `
+                    <div class="flex flex-col bg-white border border-slate-200 rounded-xl overflow-hidden shrink-0 shadow-sm transition-all hover:shadow-md">
+                        <div class="account-tab px-3 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-[0.1em] text-slate-500 text-center cursor-context-menu hover:bg-indigo-50 hover:text-indigo-600 transition-colors" data-category="${cat}" title="Clic droit pour la synthèse">
+                            ${catName}
+                        </div>
+                        <div class="flex items-center">
+                `;
+                groups[cat].forEach(s => {
+                    const isActive = s.id === currentSheetId;
+                    html += `<button onclick="switchSheet('${s.id}')" class="px-5 py-3 text-[11px] font-bold transition-all border-r border-slate-100 last:border-r-0 ${isActive ? 'bg-blue-50/50 text-blue-600 border-b-[3px] border-b-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b-[3px] border-b-transparent'}">${s.title}</button>`;
+                });
+                html += `</div></div>`;
+            });
+            list.innerHTML = html;
+        }
+
+        function switchSheet(id) { currentSheetId = id; refreshAllUI(); }
+        function addSheet() {
+            document.getElementById('newSheetNameInput').value = '';
+            document.getElementById('newSheetCategorySelect').value = '605';
+            document.getElementById('newSheetModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('newSheetNameInput').focus(), 100);
+        }
+        function closeNewSheetModal() { document.getElementById('newSheetModal').classList.add('hidden'); }
+        function confirmAddSheet() {
+            const title = document.getElementById('newSheetNameInput').value.trim() || 'Sans nom';
+            const id = Date.now().toString() + Math.random();
+            getActiveSheets().push({ id, title: title, category: document.getElementById('newSheetCategorySelect').value, budgetData: [] });
+            currentSheetId = id; closeNewSheetModal(); markChanged(); refreshAllUI(); showToast(`Poste "${title}" créé`);
+        }
+        function renameCurrentSheet(val) {
+            const s = getActiveSheets().find(x => x.id === currentSheetId);
+            if (s) { s.title = val; renderTabs(); markChanged(); }
+        }
+        function deleteCurrentSheet() {
+            const sheets = getActiveSheets();
+            if (sheets.length === 0) return;
+            customConfirm("Supprimer définitivement ce poste et tout son contenu ? Cette action est irréversible.", () => {
+                sheets.splice(sheets.findIndex(x => x.id === currentSheetId), 1);
+                currentSheetId = sheets.length > 0 ? sheets[0].id : null;
+                markChanged(); refreshAllUI();
+                showToast("Poste supprimé.");
+            });
+        }
+
+        function addRow() {
+            const sheet = getActiveSheets().find(s => s.id === currentSheetId);
+            if (!sheet) return customAlert("Veuillez d'abord créer un poste opérationnel avant d'ajouter une ligne.");
+            sheet.budgetData.push({ id: Date.now() + Math.random(), ej: '', objet: '', tiers: '', base: 0, dispo: 0, isClosedAnomaly: false, ae: {}, dc: {}, aeComments: {}, dcComments: {}, lastModified: new Date().toISOString() });
+            renderTable(); markChanged();
+        }
+        function deleteRow(rid) {
+            const sheet = getActiveSheets().find(s => s.id === currentSheetId);
+            if(sheet) { sheet.budgetData = sheet.budgetData.filter(r => r.id !== rid); renderTable(); markChanged(); }
+        }
+
+        function renderTable() {
+            const sheet = getActiveSheets().find(s => s.id === currentSheetId);
+            const titleInput = document.getElementById('currentSheetTitle');
+            const tbody = document.getElementById('tableBody');
+
+            if (!sheet) { titleInput.value = ''; tbody.innerHTML = ''; calculateTotals(); return; }
+            titleInput.value = sheet.title; tbody.innerHTML = '';
+
+            sheet.budgetData.forEach(row => {
+                if(!row.ae) row.ae = {}; if(!row.dc) row.dc = {};
+                if(!row.aeComments) row.aeComments = {}; if(!row.dcComments) row.dcComments = {};
+                let sumRowAE = 0, sumRowDC = 0;
+                Object.values(row.ae).forEach(v => sumRowAE += (v || 0)); Object.values(row.dc).forEach(v => sumRowDC += (v || 0));
+
+                const isCloture = row.isClosedAnomaly === true;
+                const formattedDate = formatDate(row.lastModified);
+
+                const trAE = document.createElement('tr');
+                trAE.className = isCloture ? "group hover:bg-red-100 transition-colors border-b border-red-300" : "group hover:bg-slate-50 transition-colors border-b border-slate-100";
+                
+                const bgMain = isCloture ? '!bg-red-50' : 'bg-white';
+                const bgSec = isCloture ? '!bg-red-100/50' : 'bg-slate-50';
+                const textMain = isCloture ? '!text-red-900' : 'text-slate-700';
+                const textObj = isCloture ? '!text-red-900' : 'text-slate-800';
+                const textTiers = isCloture ? '!text-red-700' : 'text-slate-500';
+                const borderClass = isCloture ? 'border-red-300' : 'border-slate-200';
+                const inputClass = isCloture ? '!text-red-900' : '';
+                
+                let htmlAE = `
+                    <td rowspan="2" class="sticky-col sticky-ej ${bgMain} border-b ${borderClass} p-2 align-top" style="width: var(--w-ej);">
+                        <textarea rows="2" onchange="updateRow(${row.id},'ej',this.value)" class="cell-input font-bold ${textMain} text-[11px]" placeholder="EJ">${row.ej || ''}</textarea>
+                        ${formattedDate ? `<div class="text-[9px] text-slate-400 italic mt-1">${formattedDate}</div>` : ''}
+                    </td>
+                    <td rowspan="2" class="sticky-col sticky-obj ${bgMain} border-b ${borderClass} p-2 align-top" style="width: var(--w-obj);">
+                        <textarea rows="2" onchange="updateRow(${row.id},'objet',this.value)" class="cell-input font-black ${textObj} text-[11px]" placeholder="Objet de l'engagement">${row.objet}</textarea>
+                    </td>
+                    <td rowspan="2" class="sticky-col sticky-tiers ${bgMain} border-b ${borderClass} p-2 align-top" style="width: var(--w-tiers);">
+                        <textarea rows="2" onchange="updateRow(${row.id},'tiers',this.value)" class="cell-input text-[10px] ${textTiers} font-bold uppercase" placeholder="Tiers">${row.tiers}</textarea>
+                    </td>
+                    <td rowspan="2" class="sticky-col sticky-montant border-b border-r ${borderClass} ${bgSec} p-2 align-top" style="width: var(--w-montant);">
+                        <input type="text" value="${fmt(row.base)}" onchange="updateRow(${row.id},'base',this.value)" class="monetary-input !text-[12px] font-black ${inputClass || 'text-slate-800'}" style="background: transparent;">
+                    </td>
+                    <td rowspan="2" class="sticky-col sticky-dispo border-b border-r ${borderClass} ${bgSec} p-2 align-top" style="width: var(--w-dispo);" ${isCloture ? 'title="EJ Clôturé ou Dispo à 0 (Mis à jour depuis Excel)"' : ''}>
+                        <input type="text" value="${fmt(row.dispo)}" onchange="updateRow(${row.id},'dispo',this.value)" class="monetary-input !text-[12px] font-black cursor-context-menu ${inputClass || 'text-emerald-700'}" data-action="distribute" data-row-id="${row.id}" style="background: transparent;" title="${isCloture ? 'EJ Clôturé ou Dispo à 0' : 'Clic droit pour configurer la répartition (DC)'}">
+                    </td>
+                    <td class="sticky-col sticky-flux border-b border-r ${borderClass} text-center font-black text-[10px] py-2 ${isCloture ? '!bg-red-200 !text-red-900' : 'bg-blue-50/50 text-blue-600'}" style="width: var(--w-flux);">AE</td>
+                    <td class="sticky-col sticky-somme border-b border-r ${borderClass} ${isCloture ? '!bg-red-100' : 'bg-blue-50/30'} p-2 align-middle text-right" style="width: var(--w-somme);">
+                        <span class="font-black text-[11px] ${inputClass || 'text-blue-800'}">${fmt(sumRowAE)}</span>
+                    </td>
+                `;
+                
+                currentTimeline.forEach((col) => {
+                    const v = row.ae[col.key] || 0; const comment = row.aeComments[col.key] || '';
+                    htmlAE += `
+                        <td class="month-col cell-ae border-b ${isCloture ? 'border-red-200 !bg-red-50' : 'border-slate-100 ' + col.colClass} ${col.isYearEnd ? 'year-end' : ''} ${comment?'has-comment':''}" title="${comment}">
+                            <input type="text" data-row-id="${row.id}" data-type="ae" data-month-key="${col.key}" value="${v ? fmt(v) : ''}" onchange="updateVal(${row.id},'ae','${col.key}',this.value)" onmouseover="tip(this)" onmouseout="untip()" class="monetary-input ${isCloture ? '!text-red-900 !bg-red-50/50' : 'text-blue-900'}">
+                        </td>`;
+                });
+                
+                htmlAE += `<td rowspan="2" class="border-b ${borderClass} text-center no-print"><button onclick="deleteRow(${row.id})" class="text-slate-300 hover:text-red-500 transition-colors p-2" title="Supprimer la ligne"><svg class="w-5 h-5 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button></td>`;
+                trAE.innerHTML = htmlAE; tbody.appendChild(trAE);
+
+                const trDC = document.createElement('tr');
+                trDC.className = isCloture ? "group hover:bg-red-100 transition-colors" : "group hover:bg-slate-50 transition-colors";
+                const isAnomaly = Math.abs(sumRowDC - (row.dispo || 0)) > 0.01;
+                
+                let htmlDC = `
+                    <td class="sticky-col sticky-flux border-b border-r ${borderClass} text-center font-black text-[10px] py-2 ${isCloture ? '!bg-red-200 !text-red-900' : 'bg-emerald-50/50 text-emerald-600'}" style="width: var(--w-flux);">DC</td>
+                    <td class="sticky-col sticky-somme border-b border-r ${borderClass} ${isCloture ? '!bg-red-100' : (isAnomaly ? '!bg-red-200' : 'bg-emerald-50/30')} p-2 align-middle text-right transition-colors" style="width: var(--w-somme);" title="${isAnomaly && !isCloture ? 'Anomalie : La somme DC diffère du Disponible' : ''}">
+                        <span class="font-black text-[11px] ${isCloture ? '!text-red-900' : (isAnomaly ? '!text-red-900' : 'text-emerald-800')}">${fmt(sumRowDC)}</span>
+                    </td>
+                `;
+                currentTimeline.forEach((col) => {
+                    const v = row.dc[col.key] || 0; const comment = row.dcComments[col.key] || '';
+                    htmlDC += `
+                        <td class="month-col cell-dc border-b ${isCloture ? 'border-red-200 !bg-red-50' : 'border-slate-200 ' + col.colClass} ${col.isYearEnd ? 'year-end' : ''} ${comment?'has-comment':''}" title="${comment}">
+                            <input type="text" data-row-id="${row.id}" data-type="dc" data-month-key="${col.key}" value="${v ? fmt(v) : ''}" onchange="updateVal(${row.id},'dc','${col.key}',this.value)" onmouseover="tip(this)" onmouseout="untip()" class="monetary-input ${isCloture ? '!text-red-900 !bg-red-50/50' : 'text-emerald-900'}">
+                        </td>`;
+                });
+                trDC.innerHTML = htmlDC; tbody.appendChild(trDC);
+            });
+            calculateTotals();
+        }
+
+        function updateRow(rid, field, val) {
+            const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id === rid);
+            if (field === 'base' || field === 'dispo') r[field] = parse(val); else r[field] = val;
+            r.lastModified = new Date().toISOString(); markChanged(); renderTable();
+        }
+        function updateVal(rid, type, key, val) {
+            getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id === rid)[type][key] = parse(val);
+            markChanged(); renderTable();
+        }
+
+        function calculateTotals() {
+            const sheet = getActiveSheets().find(s => s.id === currentSheetId);
+            let sumAE = 0, sumDC = 0, sumBase = 0, sumDispo = 0;
+            const colsAE = new Array(currentTimeline.length).fill(0); const colsDC = new Array(currentTimeline.length).fill(0);
+            const yearTotals = {}; 
+
+            if(sheet && sheet.budgetData) {
+                sheet.budgetData.forEach(r => {
+                    sumBase += r.base; sumDispo += r.dispo;
+                    currentTimeline.forEach((col, arrayIndex) => {
+                        const vAE = r.ae[col.key] || 0; const vDC = r.dc[col.key] || 0;
+                        colsAE[arrayIndex] += vAE; sumAE += vAE; colsDC[arrayIndex] += vDC; sumDC += vDC;
+                        if (!yearTotals[col.year]) yearTotals[col.year] = { ae: 0, dc: 0 };
+                        yearTotals[col.year].ae += vAE; yearTotals[col.year].dc += vDC;
+                    });
+                });
+            }
+
+            document.getElementById('footerTotalBase').innerText = fmt(sumBase);
+            document.getElementById('footerTotalDispo').innerText = fmt(sumDispo);
+            document.getElementById('footerTotalSommeAE').innerText = fmt(sumAE);
+            document.getElementById('footerTotalSommeDC').innerText = fmt(sumDC);
+            document.getElementById('aeTotalsRow').innerHTML = colsAE.map((v, i) => `<div class="footer-total-cell text-blue-800 ${currentTimeline[i].isYearEnd?'year-end':''}">${v ? fmt(v) : ''}</div>`).join('');
+            document.getElementById('dcTotalsRow').innerHTML = colsDC.map((v, i) => `<div class="footer-total-cell text-emerald-800 ${currentTimeline[i].isYearEnd?'year-end':''}">${v ? fmt(v) : ''}</div>`).join('');
+            
+            updateDashboard(sumBase, sumAE, sumDC, yearTotals);
+        }
+
+        function updateDashboard(sumBase, totalAE, totalDC, yearTotals) {
+            const tbody = document.getElementById('dashboardSummaryBody');
+            let html = '';
+            const sortedYears = Object.keys(yearTotals).sort((a, b) => { if (a === 'beyond') return 1; if (b === 'beyond') return -1; return parseInt(a) - parseInt(b); });
+
+            sortedYears.forEach(y => {
+                const data = yearTotals[y];
+                if (data.ae === 0 && data.dc === 0) return;
+                html += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors"><td class="p-4 text-sm font-bold text-slate-700">${y === 'beyond' ? 'Années Ultérieures (+)' : y}</td><td class="p-4 text-sm font-black text-blue-600 text-right">${euroFormat.format(data.ae)}</td><td class="p-4 text-sm font-black text-emerald-600 text-right">${euroFormat.format(data.dc)}</td><td class="p-4 text-sm font-bold text-slate-500 text-right">${euroFormat.format(data.ae - data.dc)}</td></tr>`;
+            });
+            if (html === '') html = `<tr><td colspan="4" class="p-8 text-center text-slate-400 italic font-medium">Aucune prévision saisie pour le moment.</td></tr>`;
+
+            tbody.innerHTML = html;
+            document.getElementById('dashTotalAE').innerText = euroFormat.format(totalAE);
+            document.getElementById('dashTotalDC').innerText = euroFormat.format(totalDC);
+            document.getElementById('dashTotalGap').innerText = euroFormat.format(totalAE - totalDC);
+            document.getElementById('dashBaseSummary').innerText = euroFormat.format(sumBase);
+            document.getElementById('dashDcPercent').innerText = (totalAE > 0 ? (totalDC / totalAE * 100).toFixed(1) : 0) + '%';
+        }
+
+        function openCommentModal(rid, type, monthKey) {
+            activeCommentTarget = { rid, type, monthKey };
+            const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id == rid);
+            document.getElementById('commentInput').value = (type === 'ae') ? (r.aeComments[monthKey] || '') : (r.dcComments[monthKey] || '');
+            document.getElementById('commentModal').classList.remove('hidden');
+        }
+        function closeCommentModal() { document.getElementById('commentModal').classList.add('hidden'); }
+        function saveComment() {
+            const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id == activeCommentTarget.rid);
+            const val = document.getElementById('commentInput').value;
+            if(activeCommentTarget.type === 'ae') r.aeComments[activeCommentTarget.monthKey] = val; else r.dcComments[activeCommentTarget.monthKey] = val;
+            closeCommentModal(); renderTable(); markChanged();
+        }
+
+        // REPARTITION SIMPLIFIEE
+        function openDistributeModal(rid) {
+            activeDistributeRowId = rid;
+            const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id == rid);
+            document.getElementById('distAmountDisplay').innerText = euroFormat.format(r.dispo);
+            let html = ''; let currentGroup = '';
+            currentTimeline.filter(c => c.type !== 'beyond').forEach(col => {
+                if (col.group !== currentGroup) { currentGroup = col.group; html += `<div class="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-4 mb-2">${currentGroup}</div>`; }
+                html += `<label class="flex items-center gap-3 p-2 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors mb-1"><input type="checkbox" value="${col.key}" class="dist-month-cb w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500"><span class="text-sm font-bold text-slate-700">${col.label}</span></label>`;
+            });
+            document.getElementById('distMonthsList').innerHTML = html;
+            document.getElementById('distributeModal').classList.remove('hidden');
+        }
+        function closeDistributeModal() { document.getElementById('distributeModal').classList.add('hidden'); activeDistributeRowId = null; }
+        function selectAllDistMonths(check) { document.querySelectorAll('.dist-month-cb').forEach(cb => cb.checked = check); }
+        function executeDistribution() {
+            const r = getActiveSheets().find(s => s.id === currentSheetId).budgetData.find(x => x.id == activeDistributeRowId);
+            const amount = r.dispo;
+            if (amount <= 0) return customAlert("Le montant disponible est de 0 ou négatif. Répartition impossible.");
+            const checkedCbs = Array.from(document.querySelectorAll('.dist-month-cb:checked'));
+            if (checkedCbs.length === 0) return customAlert("Veuillez sélectionner au moins un mois cible.");
+            
+            const keys = checkedCbs.map(cb => cb.value); const method = document.querySelector('input[name="distMethod"]:checked').value; const n = keys.length;
+            for (let k in r.dc) { r.dc[k] = 0; }
+            if (method === 'linear') { const part = amount / n; keys.forEach(k => r.dc[k] = part); } 
+            else if (method === 'bell') {
+                const weights = []; let sumW = 0; const center = (n - 1) / 2;
+                for (let i = 0; i < n; i++) { let w = 1 - Math.pow((i - center) / ((n + 1) / 2), 2); w = Math.max(w, 0.1); weights.push(w); sumW += w; }
+                keys.forEach((k, i) => r.dc[k] = amount * (weights[i] / sumW));
+            }
+            r.lastModified = new Date().toISOString(); closeDistributeModal(); markChanged(); renderTable(); showToast("Répartition appliquée");
+        }
+
+        // SYNTHESE COMPTE
+        function openAccountSummaryModal(category) {
+            const sheets = getActiveSheets().filter(s => s.category === category);
+            document.getElementById('accountSummaryTitle').innerText = category === 'Hors COZAC' ? 'Synthèse Hors COZAC' : `Synthèse du Compte ${category}`;
+            const yearTotals = {}; let totalAE = 0, totalDC = 0; window._currentAccountDetailData = {}; 
+
+            sheets.forEach(sheet => {
+                sheet.budgetData.forEach(row => {
+                    currentTimeline.forEach(col => {
+                        const y = col.year; const vAE = row.ae[col.key] || 0; const vDC = row.dc[col.key] || 0;
+                        if (vAE === 0 && vDC === 0) return;
+                        if (!yearTotals[y]) yearTotals[y] = { ae: 0, dc: 0 };
+                        yearTotals[y].ae += vAE; yearTotals[y].dc += vDC; totalAE += vAE; totalDC += vDC;
+                        if (!window._currentAccountDetailData[y]) window._currentAccountDetailData[y] = [];
+                        let detailItem = window._currentAccountDetailData[y].find(i => i.title === sheet.title);
+                        if (!detailItem) { detailItem = { title: sheet.title, amountAE: 0, amountDC: 0 }; window._currentAccountDetailData[y].push(detailItem); }
+                        detailItem.amountAE += vAE; detailItem.amountDC += vDC;
+                    });
+                });
+            });
+
+            let html = '';
+            Object.keys(yearTotals).sort((a, b) => (a === 'beyond' ? 1 : (b === 'beyond' ? -1 : parseInt(a) - parseInt(b)))).forEach(y => {
+                const label = y === 'beyond' ? 'Années Ultérieures (+)' : y;
+                html += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors cursor-pointer group" onclick="showAccountDetail('${y}', '${label}')"><td class="p-3 text-sm font-bold text-slate-700 group-hover:text-indigo-600 transition-colors">${label}</td><td class="p-3 text-sm font-black text-blue-600 text-right underline decoration-blue-200 underline-offset-4 group-hover:decoration-blue-400">${euroFormat.format(yearTotals[y].ae)}</td><td class="p-3 text-sm font-black text-emerald-600 text-right underline decoration-emerald-200 underline-offset-4 group-hover:decoration-emerald-400">${euroFormat.format(yearTotals[y].dc)}</td></tr>`;
+            });
+            if (html === '') html = `<tr><td colspan="3" class="p-8 text-center text-slate-400 italic font-medium">Aucune prévision pour ce compte.</td></tr>`;
+
+            document.getElementById('accountSummaryBody').innerHTML = html;
+            document.getElementById('accTotalAE').innerText = euroFormat.format(totalAE);
+            document.getElementById('accTotalDC').innerText = euroFormat.format(totalDC);
+            document.getElementById('accountDetailPanel').classList.add('hidden');
+            document.getElementById('accountSummaryModal').classList.remove('hidden');
+        }
+        function closeAccountSummaryModal() { document.getElementById('accountSummaryModal').classList.add('hidden'); }
+        function showAccountDetail(year, label) {
+            document.getElementById('detailPanelTitle').innerText = `Détail : ${label}`;
+            const data = window._currentAccountDetailData[year] || [];
+            data.sort((a, b) => (b.amountAE + b.amountDC) - (a.amountAE + a.amountDC));
+            document.getElementById('accountDetailBody').innerHTML = data.map(item => `<tr class="border-b border-slate-100/50 hover:bg-slate-100/50"><td class="py-3 pr-2 text-xs font-bold text-slate-700 leading-tight">${item.title}</td><td class="py-3 pl-2 text-right"><div class="text-[11px] font-black text-blue-600">AE: ${euroFormat.format(item.amountAE)}</div><div class="text-[11px] font-black text-emerald-600">DC: ${euroFormat.format(item.amountDC)}</div></td></tr>`).join('');
+            document.getElementById('accountDetailPanel').classList.remove('hidden');
+        }
+
+        // IMPORT EXCEL
+        function openImportModal() { document.getElementById('importOptionsModal').classList.remove('hidden'); }
+        function closeImportModal() { document.getElementById('importOptionsModal').classList.add('hidden'); document.getElementById('excelFileInput').value = ''; tempImportData = null; tempImportColMap = null; }
+        function importExcel(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result); const workbook = XLSX.read(data, {type: 'array'});
+                    const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], {header: 1});
+                    let headerRowIndex = -1; let colMap = {};
+                    for (let i = 0; i < Math.min(json.length, 20); i++) {
+                        const row = json[i]; if (!row) continue;
+                        const ejIdx = row.findIndex(c => normalizeStr(c) === 'ej'); const objIdx = row.findIndex(c => normalizeStr(c) === 'objet');
+                        if (ejIdx !== -1 && objIdx !== -1) {
+                            headerRowIndex = i; colMap.ej = ejIdx; colMap.objet = objIdx;
+                            colMap.compte = row.findIndex(c => normalizeStr(c) === 'compte'); colMap.poste = row.findIndex(c => normalizeStr(c) === 'poste operationnel');
+                            colMap.tiers = row.findIndex(c => normalizeStr(c) === 'raison sociale du tiers'); colMap.montant = row.findIndex(c => normalizeStr(c) === 'montant total');
+                            colMap.dispo = row.findIndex(c => normalizeStr(c) === 'disponible'); colMap.statut = row.findIndex(c => normalizeStr(c) === 'statut');
+                            break;
+                        }
+                    }
+                    if (headerRowIndex === -1) return customAlert("Le fichier ne semble pas avoir le bon format. Impossible de trouver les colonnes 'EJ' et 'Objet'.");
+                    tempImportData = { json, headerRowIndex }; tempImportColMap = colMap;
+                } catch (error) { customAlert("Erreur lors de la lecture du fichier Excel."); console.error(error); }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+        
+        function executeExcelImport() {
+            if (!tempImportData || !tempImportColMap) return customAlert("Veuillez d'abord sélectionner un fichier Excel.");
+            const { json, headerRowIndex } = tempImportData; const colMap = tempImportColMap;
+            const includeZero = document.getElementById('importZeroAvailable').checked; const includeClosed = document.getElementById('importClosed').checked;
+            let importedCount = 0, updatedCount = 0, anomalyCount = 0, skippedCount = 0;
+            const sheetsList = getActiveSheets(); const now = new Date().toISOString();
+
+            for (let i = headerRowIndex + 1; i < json.length; i++) {
+                const row = json[i]; if (!row || !row[colMap.ej]) continue;
+                const ejStr = String(row[colMap.ej] || '').trim(); if (!ejStr) continue;
+                let rawDispo = parse(colMap.dispo !== -1 ? row[colMap.dispo] : 0);
+                const statutVal = colMap.statut !== -1 ? normalizeStr(row[colMap.statut]) : '';
+                const isClosed = (statutVal === 'cloture' || statutVal === 'clôturé' || statutVal.includes('clotur'));
+                const isZero = (rawDispo === 0); const isZeroOrClosed = isClosed || isZero;
+                const dispoVal = isClosed ? 0 : rawDispo;
+
+                let existingRow = null;
+                for (const s of sheetsList) { const found = s.budgetData.find(r => String(r.ej).trim() === ejStr); if (found) { existingRow = found; break; } }
+
+                if (existingRow) {
+                    existingRow.dispo = dispoVal;
+                    if (colMap.montant !== -1) existingRow.base = parse(row[colMap.montant]);
+                    if (colMap.objet !== -1 && row[colMap.objet]) existingRow.objet = String(row[colMap.objet]);
+                    if (colMap.tiers !== -1 && row[colMap.tiers]) existingRow.tiers = String(row[colMap.tiers]);
+                    existingRow.lastModified = now;
+                    if (isZeroOrClosed) { existingRow.isClosedAnomaly = true; existingRow.dispo = 0; anomalyCount++; } else { existingRow.isClosedAnomaly = false; }
+                    updatedCount++;
+                } else {
+                    if ((!includeZero && isZero) || (!includeClosed && isClosed)) { skippedCount++; continue; }
+                    const compteVal = colMap.compte !== -1 && row[colMap.compte] ? String(row[colMap.compte]).trim() : '';
+                    let cat = 'Hors COZAC'; const cozacCats = ['6048', '601', '604', '605', '606', '61', '62', '63', '65'];
+                    for(let c of cozacCats) { if (compteVal.startsWith(c)) { cat = c; break; } }
+                    const posteName = (colMap.poste !== -1 && row[colMap.poste]) ? String(row[colMap.poste]).trim() : 'Sans Poste Opérationnel';
+                    let targetSheet = sheetsList.find(s => s.title.toLowerCase() === posteName.toLowerCase());
+                    if (!targetSheet) {
+                        targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, category: cat, budgetData: [] };
+                        sheetsList.push(targetSheet);
+                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') targetSheet.category = cat;
+
+                    targetSheet.budgetData.push({ id: Date.now() + Math.random(), ej: ejStr, objet: String(colMap.objet !== -1 ? row[colMap.objet] || '' : ''), tiers: String(colMap.tiers !== -1 ? row[colMap.tiers] || '' : ''), base: parse(colMap.montant !== -1 ? row[colMap.montant] : 0), dispo: dispoVal, isClosedAnomaly: false, ae: {}, dc: {}, aeComments: {}, dcComments: {}, lastModified: now });
+                    importedCount++;
+                }
+            }
+            closeImportModal();
+            if (importedCount > 0 || updatedCount > 0) {
+                if(!currentSheetId && sheetsList.length > 0) currentSheetId = sheetsList[0].id;
+                markChanged(); refreshAllUI();
+                showToast(`${importedCount} ajouté(s), ${updatedCount} mis à jour. ${anomalyCount > 0 ? `(${anomalyCount} identifiés à 0 € / Clôturés)` : ''}`);
+            } else showToast("Aucune modification.");
+        }
+
+        function showToast(m) {
+            const t = document.getElementById('toast'); t.innerText = m;
+            t.style.opacity = "1"; t.style.transform = "translate(-50%, -40px)";
+            setTimeout(() => { t.style.opacity = "0"; t.style.transform = "translate(-50%, 0)"; }, 3000);
+        }
+
+        function markChanged() {
+            hasChanges = true;
+            const s = document.getElementById('saveStatus');
+            s.innerText = "Non sauvegardé";
+            s.className = "text-[10px] px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-bold uppercase tracking-widest";
+            
+            // SAUVEGARDE AUTOMATIQUE si le cloud est actif
+            if(window.isCloudReady) {
+                clearTimeout(window.autoSaveTimeout);
+                window.autoSaveTimeout = setTimeout(() => {
+                    if(hasChanges) saveData();
+                }, 1500); // Déclenche la sauvegarde après 1.5s d'inactivité
+            }
+        }
+
+        async function saveData() {
+            const payload = { config: { startYear: configStartYear, startMonth: configStartMonth }, projects: projects, displayConfig: currentDisplayConfig };
+            const payloadStr = JSON.stringify(payload);
+            
+            if (window.isCloudReady && window.executeCloudSave) {
+                const success = await window.executeCloudSave(payloadStr);
+                if (success) {
+                    hasChanges = false;
+                    const s = document.getElementById('saveStatus');
+                    s.innerText = "☁️ Sauvegardé";
+                    s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
+                }
+            } else {
+                localStorage.setItem(STORAGE_KEY, payloadStr);
+                hasChanges = false;
+                const s = document.getElementById('saveStatus');
+                s.innerText = "Enregistré (Local)";
+                s.className = "text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest";
+                showToast("Enregistré localement");
+            }
+        }
+        
+        window.loadFromCloud = function(payloadStr) {
+            try {
+                const parsed = JSON.parse(payloadStr);
+                if (parsed.projects) {
+                    projects = parsed.projects;
+                    configStartYear = parsed.config.startYear || new Date().getFullYear(); configStartMonth = parsed.config.startMonth || 1;
+                    if(parsed.displayConfig) currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
+                } else if (Array.isArray(parsed)) { 
+                    projects = parsed; migrateOldDataToAbsoluteKeys(projects); 
+                }
+                
+                if(currentProjectIndex >= projects.length) currentProjectIndex = 0;
+                const sheets = projects[currentProjectIndex]?.sheets || [];
+                if(!sheets.find(s => s.id === currentSheetId) && sheets.length > 0) currentSheetId = sheets[0].id;
+                
+                applyDisplayConfig(); syncTimelineControls(); buildTimeline(); refreshAllUI();
+                
+                hasChanges = false;
+                const s = document.getElementById('saveStatus');
+                s.innerText = "☁️ Synchronisé";
+                s.className = "text-[10px] px-3 py-1 rounded-full bg-blue-100 text-blue-700 font-bold uppercase tracking-widest";
+                showToast("Mis à jour depuis le cloud");
+            } catch(e) {
+                console.error("Erreur lors de la lecture Cloud", e);
+            }
+        }
+
+        // L'ancienne fonction a été supprimée, l'export de sécurité JSON est conservé
+        function exportBackup() {
+            const payload = { config: { startYear: configStartYear, startMonth: configStartMonth }, projects: projects, displayConfig: currentDisplayConfig };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr); dl.setAttribute("download", "COZAC_Sauvegarde_" + new Date().toISOString().slice(0,10) + ".json");
+            dl.click(); showToast("Sauvegarde JSON prête");
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed.projects) {
+                        projects = parsed.projects;
+                        configStartYear = parsed.config.startYear || new Date().getFullYear(); configStartMonth = parsed.config.startMonth || 1;
+                        if(parsed.displayConfig) currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
+                    } else if (Array.isArray(parsed)) { projects = parsed; migrateOldDataToAbsoluteKeys(projects); }
+                    
+                    projects.forEach(p => { if (typeof p.directory === 'undefined') p.directory = ''; });
+
+                    currentProjectIndex = 0; currentSheetId = projects[0]?.sheets?.length > 0 ? projects[0].sheets[0].id : null;
+                    applyDisplayConfig(); syncTimelineControls(); buildTimeline(); markChanged(); refreshAllUI(); showToast("Données importées avec succès");
+                } catch(err) { showToast("Erreur de format de fichier"); }
+            };
+            reader.readAsText(file); event.target.value = '';
+        }
+
+        function exportAllToExcel() {
+            if (projects.length === 0 || projects[currentProjectIndex].sheets.length === 0) return customAlert("Aucune donnée à exporter pour ce projet.");
+            const wb = XLSX.utils.book_new(); const project = projects[currentProjectIndex];
+            const headers = ["EJ", "Objet", "Raison sociale du tiers", "Montant Total", "Disponible", "Type", "Dernière Modif"];
+            currentTimeline.forEach(col => headers.push(col.label));
+
+            project.sheets.forEach(sheet => {
+                const data = [ headers ];
+                sheet.budgetData.forEach(row => {
+                    const rowAE = [row.ej, row.objet, row.tiers, row.base, row.dispo, "AE", formatDate(row.lastModified) || ""];
+                    const rowDC = ["", "", "", "", "", "DC", ""];
+                    currentTimeline.forEach(col => { rowAE.push(row.ae[col.key] || 0); rowDC.push(row.dc[col.key] || 0); });
+                    data.push(rowAE); data.push(rowDC);
+                });
+                const cleanTitle = (sheet.title || 'Sans Nom').substring(0, 31).replace(/[\\/*?:[\]]/g, '');
+                XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), cleanTitle || 'Onglet');
+            });
+            XLSX.writeFile(wb, `Budget_${(project.name || 'Projet').replace(/[^a-z0-9]/gi, '_')}.xlsx`);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
