@@ -156,6 +156,15 @@
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
+        /* Styles spécifiques pour le mode SIGOW */
+        .sigow-row { display: flex; justify-content: space-between; align-items: center; padding: 4px 12px; font-size: 13px; color: #334155; border-bottom: 1px solid transparent; }
+        .sigow-row:hover { background-color: #f1f5f9; }
+        .sigow-group-header { font-weight: 600; padding: 6px 12px; display: flex; align-items: center; color: #0f172a; background-color: #f8fafc; cursor: default; }
+        .sigow-group-header::before { content: '▼'; margin-right: 8px; font-size: 10px; color: #64748b; }
+        .sigow-indent-1 { padding-left: 32px; }
+        .sigow-value { text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; min-width: 80px; }
+        .sigow-total-row { font-weight: 700; background-color: #e2e8f0; color: #0f172a; }
+
         @media print {
             .no-print { display: none; }
             .table-scroll-container { max-height: none; overflow: visible; }
@@ -172,7 +181,7 @@
                 <div>
                     <div class="flex items-center gap-3 mb-2">
                         <h1 class="text-3xl font-black tracking-tight text-slate-800">COZAC <span class="text-blue-600">BUDGET</span></h1>
-                        <span id="saveStatus" class="text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest">Enregistré</span>
+                        <span id="saveStatus" class="text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest transition-colors duration-300">Enregistré</span>
                     </div>
                     <div class="flex items-center gap-3 flex-wrap">
                         <select id="projectSelector" onchange="switchProject(this.value)" class="text-sm font-bold border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-blue-500"></select>
@@ -269,6 +278,14 @@
                     <tbody id="tableBody"></tbody>
                     <tfoot class="sticky-footer" id="tableFoot"></tfoot>
                 </table>
+            </div>
+
+            <!-- BOUTON MODE SAISIE SIGOW -->
+            <div class="mt-5 flex justify-end no-print">
+                <button onclick="openSigowMode()" class="bg-[#1e293b] hover:bg-[#0f172a] text-white px-6 py-3 rounded-xl text-xs font-black tracking-wider uppercase shadow-lg transition-all flex items-center gap-2 active:scale-95">
+                    <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Mode Saisie SIGOW
+                </button>
             </div>
         </main>
 
@@ -548,6 +565,46 @@
         </div>
     </div>
 
+    <!-- MODAL SIGOW -->
+    <div id="sigowModal" class="fixed inset-0 bg-slate-900/80 hidden z-[130] flex items-center justify-center backdrop-blur-sm p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[95vh] flex flex-col overflow-hidden border border-slate-200">
+            <div class="flex justify-between items-center p-4 border-b border-slate-200 bg-slate-50 shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-indigo-100 rounded-xl flex items-center justify-center text-indigo-700">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-lg text-slate-800">Mode Saisie SIGOW</h3>
+                        <p class="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Vue verticalisée des totaux</p>
+                    </div>
+                </div>
+                <button onclick="closeSigowMode()" class="p-2 bg-slate-200 hover:bg-slate-300 rounded-full text-slate-600 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="flex-1 overflow-hidden p-6 bg-slate-200/50 flex flex-col md:flex-row gap-6">
+                <!-- Colonne AE -->
+                <div class="flex-1 bg-white border border-slate-300 shadow-sm flex flex-col overflow-hidden font-sans rounded-lg">
+                    <div class="bg-[#f0f0f0] border-b border-slate-300 px-3 py-2 flex items-center gap-2 shrink-0 shadow-sm">
+                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                        <span class="font-bold text-sm text-slate-700">AE</span>
+                    </div>
+                    <div class="overflow-y-auto flex-1 bg-white pb-6" id="sigowAEContent"></div>
+                </div>
+                
+                <!-- Colonne DC -->
+                <div class="flex-1 bg-white border border-slate-300 shadow-sm flex flex-col overflow-hidden font-sans rounded-lg">
+                    <div class="bg-[#f0f0f0] border-b border-slate-300 px-3 py-2 flex items-center gap-2 shrink-0 shadow-sm">
+                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
+                        <span class="font-bold text-sm text-slate-700">DC</span>
+                    </div>
+                    <div class="overflow-y-auto flex-1 bg-white pb-6" id="sigowDCContent"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="commentTooltip" class="fixed bg-slate-800 text-white text-[11px] px-4 py-3 rounded-xl shadow-2xl hidden max-w-sm break-words border border-slate-700 font-medium z-[1000] no-print"></div>
     <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-8 py-4 rounded-2xl shadow-2xl transition-all duration-500 z-[120] text-[11px] font-black uppercase tracking-widest opacity-0 pointer-events-none no-print"></div>
 
@@ -558,6 +615,9 @@
         let hasChanges = false;
         let activeCommentTarget = null;
         let activeDistributeRowId = null;
+        
+        // Timer de debounce pour la sauvegarde automatique
+        let autoSaveTimer = null;
         
         let configStartYear = new Date().getFullYear();
         let configStartMonth = new Date().getMonth() + 1; 
@@ -1263,6 +1323,140 @@
             document.getElementById('accountDetailPanel').classList.remove('hidden');
         }
 
+        // --- MODE SAISIE SIGOW ---
+        // Format spécifique pour afficher "vide" si 0, conforme aux logiciels comptables
+        function fmtSigow(v) { return v === 0 || isNaN(v) ? "" : numFormat.format(v); }
+
+        function openSigowMode() {
+            const sheet = getActiveSheets().find(s => s.id === currentSheetId);
+            if (!sheet) return showToast("Veuillez d'abord sélectionner ou créer un poste.");
+
+            const totalsAE = {};
+            const totalsDC = {};
+            currentTimeline.forEach(col => { totalsAE[col.key] = 0; totalsDC[col.key] = 0; });
+
+            // Somme de toutes les lignes pour le poste actif
+            sheet.budgetData.forEach(row => {
+                currentTimeline.forEach(col => {
+                    totalsAE[col.key] += (row.ae[col.key] || 0);
+                    totalsDC[col.key] += (row.dc[col.key] || 0);
+                });
+            });
+
+            document.getElementById('sigowAEContent').innerHTML = generateSigowHTML(sheet.title, totalsAE);
+            document.getElementById('sigowDCContent').innerHTML = generateSigowHTML(sheet.title, totalsDC);
+            
+            document.getElementById('sigowModal').classList.remove('hidden');
+        }
+        
+        function closeSigowMode() {
+            document.getElementById('sigowModal').classList.add('hidden');
+        }
+
+        function copySigowValue(val, btn) {
+            // Formate le nombre pour l'outil de gestion : ex "10000,00" au lieu de "10 000.00"
+            const strVal = val.toFixed(2).replace('.', ',');
+            
+            // Copie dans le presse-papier
+            const ta = document.createElement('textarea');
+            ta.value = strVal;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            
+            // Animation visuelle du bouton pour confirmer
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = `<svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>`;
+            setTimeout(() => { btn.innerHTML = originalHTML; }, 1500);
+        }
+
+        function getSigowEmptyRightHtml(text) {
+            // Emplacement vide avec un espace de même taille que le bouton (w-7 = 28px) pour conserver l'alignement strict
+            return `<div class="flex items-center justify-end gap-1"><span class="sigow-value">${text}</span><div class="w-7"></div></div>`;
+        }
+
+        function getSigowValueHtml(val, isTotal = false) {
+            if (val === 0 && !isTotal) {
+                return getSigowEmptyRightHtml('');
+            }
+            const formatted = isTotal ? fmt(val) : fmtSigow(val);
+            return `<div class="flex items-center justify-end gap-1">
+                        <span class="sigow-value">${formatted}</span>
+                        <button onclick="copySigowValue(${val}, this)" class="text-slate-400 hover:text-indigo-600 transition-colors p-1 rounded hover:bg-slate-200 focus:outline-none" title="Copier la valeur brute (${val.toFixed(2).replace('.', ',')})">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                        </button>
+                    </div>`;
+        }
+
+        function generateSigowHTML(postName, totals) {
+            const yearN = configStartYear;
+            const yearN1 = configStartYear + 1;
+            
+            let html = `
+                <div class="sigow-group-header border-b border-slate-200 !bg-white">Poste opérationnel</div>
+                <div class="sigow-row border-b border-slate-100">
+                    <span class="text-slate-500 pl-4">Poste opérationnel</span>
+                    ${getSigowEmptyRightHtml(`<span class="font-medium text-slate-800">${postName}</span>`)}
+                </div>
+                <div class="sigow-row border-b border-slate-100">
+                    <span class="text-slate-500 pl-4">Libellé générique</span>
+                    ${getSigowEmptyRightHtml('-')}
+                </div>
+                <div class="sigow-row mb-4 border-b border-slate-100">
+                    <span class="text-slate-500 pl-4">Libellé spécifique</span>
+                    ${getSigowEmptyRightHtml('-')}
+                </div>
+                
+                <div class="sigow-group-header border-y border-slate-200">Réalisé</div>
+                <div class="pb-2">
+                    <div class="sigow-row sigow-indent-1 text-slate-500"><span>Cumul au 31/12/${yearN-1}</span>${getSigowEmptyRightHtml('')}</div>
+                    <div class="sigow-row sigow-indent-1 text-slate-500"><span>Du 01/01 au 31/07/${yearN}</span>${getSigowEmptyRightHtml('')}</div>
+                    <div class="sigow-row sigow-indent-1 text-slate-400 italic"><span>Mois en cours</span>${getSigowEmptyRightHtml('')}</div>
+                </div>
+            `;
+
+            // YEAR N
+            html += `<div class="sigow-group-header mt-2 border-y border-slate-200">${yearN}</div>`;
+            html += `<div class="pb-1 pt-1">`;
+            html += `<div class="sigow-row sigow-indent-1 text-slate-600"><span>Report à répartir</span>${getSigowEmptyRightHtml('')}</div>`;
+            let totalN = 0;
+            currentTimeline.filter(c => c.year === yearN && c.type === 'month').forEach(c => {
+                const val = totals[c.key];
+                totalN += val;
+                const monthIdx = parseInt(c.key.split('_')[2]) - 1;
+                const fullMonth = moisNoms[monthIdx];
+                html += `<div class="sigow-row sigow-indent-1 text-slate-700"><span>${fullMonth}</span>${getSigowValueHtml(val)}</div>`;
+            });
+            html += `<div class="sigow-row sigow-indent-1 sigow-total-row mt-1 py-1"><span>Total N</span>${getSigowValueHtml(totalN, true)}</div>`;
+            html += `</div>`;
+
+            // YEAR N+1
+            html += `<div class="sigow-group-header mt-2 border-y border-slate-200">${yearN1}</div>`;
+            html += `<div class="pb-1 pt-1">`;
+            let totalN1 = 0;
+            currentTimeline.filter(c => c.year === yearN1 && c.type === 'month').forEach(c => {
+                const val = totals[c.key];
+                totalN1 += val;
+                const monthIdx = parseInt(c.key.split('_')[2]) - 1;
+                const fullMonth = moisNoms[monthIdx];
+                html += `<div class="sigow-row sigow-indent-1 text-slate-700"><span>${fullMonth}</span>${getSigowValueHtml(val)}</div>`;
+            });
+            html += `<div class="sigow-row sigow-indent-1 sigow-total-row mt-1 py-1"><span>Total N+1</span>${getSigowValueHtml(totalN1, true)}</div>`;
+            html += `</div>`;
+
+            // Subsequent years (Années ultérieures)
+            html += `<div class="mt-2 pb-4">`;
+            currentTimeline.filter(c => c.type === 'year' || c.type === 'beyond').forEach(c => {
+                const val = totals[c.key];
+                const label = c.type === 'beyond' ? 'Au-delà' : c.label;
+                html += `<div class="sigow-row text-slate-700 pl-4"><span>${label}</span>${getSigowValueHtml(val)}</div>`;
+            });
+            html += `</div>`;
+
+            return html;
+        }
+
         // IMPORT EXCEL
         function openImportModal() { document.getElementById('importOptionsModal').classList.remove('hidden'); }
         function closeImportModal() { document.getElementById('importOptionsModal').classList.add('hidden'); document.getElementById('excelFileInput').value = ''; tempImportData = null; tempImportColMap = null; }
@@ -1348,21 +1542,36 @@
             setTimeout(() => { t.style.opacity = "0"; t.style.transform = "translate(-50%, 0)"; }, 3000);
         }
 
+        // FONCTION MODIFIÉE : Gestion de la sauvegarde automatique (Debounce)
         function markChanged() {
             hasChanges = true;
             const s = document.getElementById('saveStatus');
-            s.innerText = "Non sauvegardé";
-            s.className = "text-[10px] px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-bold uppercase tracking-widest";
+            s.innerText = "Enregistrement..."; // Indique que c'est en cours de traitement
+            s.className = "text-[10px] px-3 py-1 rounded-full bg-amber-100 text-amber-700 font-bold uppercase tracking-widest transition-colors duration-300";
+
+            // Annule le timer précédent si l'utilisateur est toujours en train d'agir
+            if (autoSaveTimer) clearTimeout(autoSaveTimer);
+            
+            // Crée un nouveau timer qui sauvegardera après 1.5 seconde d'inactivité
+            autoSaveTimer = setTimeout(() => {
+                saveToLocalStorage(true); // Paramètre true = sauvegarde silencieuse
+            }, 1500);
         }
 
-        function saveToLocalStorage() {
+        // FONCTION MODIFIÉE : Accepte un paramètre 'silent' pour ne pas spammer les Toasts
+        function saveToLocalStorage(silent = false) {
             const payload = { config: { startYear: configStartYear, startMonth: configStartMonth }, projects: projects, displayConfig: currentDisplayConfig };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
             hasChanges = false;
+            
             const s = document.getElementById('saveStatus');
             s.innerText = "Enregistré";
-            s.className = "text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest";
-            showToast("Modifications enregistrées");
+            s.className = "text-[10px] px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold uppercase tracking-widest transition-colors duration-300";
+            
+            // N'affiche le popup noir en bas de l'écran que si l'utilisateur a cliqué sur le bouton
+            if (!silent) {
+                showToast("Modifications enregistrées");
+            }
         }
 
         function exportBackup() {
