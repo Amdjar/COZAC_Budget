@@ -1422,46 +1422,63 @@
 
             sortedYears.forEach((yearKey, index) => {
                 const grp = groupsByYear[yearKey];
-                const yearLabel = yearKey === 'beyond' ? 'Ultérieures' : yearKey;
+                const yearLabel = yearKey === 'beyond' ? 'Au-delà' : yearKey;
                 const isN = index === 0;
-                const totalYearLabel = isN ? "Total N" : (index === 1 ? "Total N+1" : `Total ${yearLabel}`);
+                const isN1 = index === 1;
                 const yearVal = isAE ? grp.totalAE : grp.totalDC;
 
-                html += `<div>
-                    <div class="sigow-section-title">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                        ${yearLabel}
-                    </div>
-                `;
+                if (isN || isN1) {
+                    // Affichage détaillé avec en-tête et sous-total (Uniquement N et N+1)
+                    const totalYearLabel = isN ? "Total N" : "Total N+1";
+                    
+                    html += `<div>
+                        <div class="sigow-section-title">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            ${yearLabel}
+                        </div>
+                    `;
 
-                if (isN) {
-                    html += `<div class="sigow-row text-slate-500"><span>Report à répartir</span></div>`;
-                }
+                    if (isN) {
+                        html += `<div class="sigow-row text-slate-500"><span>Report à répartir</span></div>`;
+                    }
 
-                grp.keys.forEach(col => {
-                    const val = totalsObj[col.key];
-                    const rawValCopy = formatForCopy(val); // Valeur exact pour la copie
+                    grp.keys.forEach(col => {
+                        const val = totalsObj[col.key];
+                        const rawValCopy = formatForCopy(val); // Valeur exact pour la copie
+                        html += `
+                            <div class="sigow-row text-slate-600 group">
+                                <span>${col.label.split(' ')[0]}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="font-medium text-slate-800">${val === 0 ? '' : numFormat.format(val)}</span>
+                                    <button onclick="copyToClipboard('${rawValCopy}')" class="copy-btn" title="Copier la valeur">${copySvg}</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+
+                    const rawTotalCopy = formatForCopy(yearVal);
+                    html += `
+                        <div class="sigow-total-row group">
+                            <span>${totalYearLabel}</span>
+                            <div class="flex items-center gap-2">
+                                <span>${numFormat.format(yearVal)}</span>
+                                <button onclick="copyToClipboard('${rawTotalCopy}')" class="copy-btn" title="Copier le total">${copySvg}</button>
+                            </div>
+                        </div>
+                    </div>`;
+                } else {
+                    // Affichage plat pour les années N+2 et au-delà
+                    const rawValCopy = formatForCopy(yearVal);
                     html += `
                         <div class="sigow-row text-slate-600 group">
-                            <span>${col.label.split(' ')[0]}</span>
+                            <span>${yearLabel}</span>
                             <div class="flex items-center gap-2">
-                                <span class="font-medium text-slate-800">${val === 0 ? '' : numFormat.format(val)}</span>
+                                <span class="font-medium text-slate-800">${yearVal === 0 ? '' : numFormat.format(yearVal)}</span>
                                 <button onclick="copyToClipboard('${rawValCopy}')" class="copy-btn" title="Copier la valeur">${copySvg}</button>
                             </div>
                         </div>
                     `;
-                });
-
-                const rawTotalCopy = formatForCopy(yearVal);
-                html += `
-                    <div class="sigow-total-row group">
-                        <span>${totalYearLabel}</span>
-                        <div class="flex items-center gap-2">
-                            <span>${numFormat.format(yearVal)}</span>
-                            <button onclick="copyToClipboard('${rawTotalCopy}')" class="copy-btn" title="Copier le total">${copySvg}</button>
-                        </div>
-                    </div>
-                </div>`;
+                }
             });
 
             return html;
