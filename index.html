@@ -1601,12 +1601,16 @@
             };
             reader.readAsArrayBuffer(file);
         }
+
         function executeExcelImport() {
             if (!tempImportData || !tempImportColMap) return alert("Veuillez d'abord sélectionner un fichier Excel.");
             const { json, headerRowIndex } = tempImportData; const colMap = tempImportColMap;
             const includeZero = document.getElementById('importZeroAvailable').checked; const includeClosed = document.getElementById('importClosed').checked;
             let importedCount = 0, updatedCount = 0, anomalyCount = 0, skippedCount = 0;
             const sheetsList = getActiveSheets(); const now = new Date().toISOString();
+
+            // NOUVEAU : Traquer les lignes déjà mises à jour pour gérer les doublons d'EJ
+            const processedRowIds = new Set();
 
             for (let i = headerRowIndex + 1; i < json.length; i++) {
                 const row = json[i]; if (!row || !row[colMap.ej]) continue;
@@ -1616,31 +1620,60 @@
                 const isClosed = (statutVal === 'cloture' || statutVal === 'clôturé' || statutVal.includes('clotur'));
                 const isZero = (rawDispo === 0); const isZeroOrClosed = isClosed || isZero;
                 const dispoVal = isClosed ? 0 : rawDispo;
+                const shouldSkip = (!includeZero && isZero) || (!includeClosed && isClosed);
 
+                // 1. Déterminer le poste (sheet) cible en fonction du fichier Excel
+                const posteName = (colMap.poste !== -1 && row[colMap.poste]) ? String(row[colMap.poste]).trim() : 'Sans Poste Opérationnel';
+                let targetSheet = sheetsList.find(s => s.title.toLowerCase() === posteName.toLowerCase());
+
+                // 2. Trouver la catégorie correspondante
+                const compteVal = colMap.compte !== -1 && row[colMap.compte] ? String(row[colMap.compte]).trim() : '';
+                let cat = 'Hors COZAC'; const cozacCats = ['6048', '601', '604', '605', '606', '61', '62', '63', '65'];
+                for(let c of cozacCats) { if (compteVal.startsWith(c)) { cat = c; break; } }
+
+                // 3. Chercher une ligne existante DANS CE POSTE (si le poste existe déjà)
                 let existingRow = null;
-                for (const s of sheetsList) { const found = s.budgetData.find(r => String(r.ej).trim() === ejStr); if (found) { existingRow = found; break; } }
+                if (targetSheet) {
+                    existingRow = targetSheet.budgetData.find(r => String(r.ej).trim() === ejStr && !processedRowIds.has(r.id));
+                }
 
                 if (existingRow) {
+                    // MISE A JOUR
                     existingRow.dispo = dispoVal;
                     if (colMap.montant !== -1) existingRow.base = parse(row[colMap.montant]);
                     if (colMap.objet !== -1 && row[colMap.objet]) existingRow.objet = String(row[colMap.objet]);
                     if (colMap.tiers !== -1 && row[colMap.tiers]) existingRow.tiers = String(row[colMap.tiers]);
                     existingRow.lastModified = now;
                     if (isZeroOrClosed) { existingRow.isClosedAnomaly = true; existingRow.dispo = 0; anomalyCount++; } else { existingRow.isClosedAnomaly = false; }
+                    
+                    processedRowIds.add(existingRow.id); // Bloquer cette ligne pour le reste de l'import
                     updatedCount++;
                 } else {
-                    if ((!includeZero && isZero) || (!includeClosed && isClosed)) { skippedCount++; continue; }
-                    const compteVal = colMap.compte !== -1 && row[colMap.compte] ? String(row[colMap.compte]).trim() : '';
-                    let cat = 'Hors COZAC'; const cozacCats = ['6048', '601', '604', '605', '606', '61', '62', '63', '65'];
-                    for(let c of cozacCats) { if (compteVal.startsWith(c)) { cat = c; break; } }
-                    const posteName = (colMap.poste !== -1 && row[colMap.poste]) ? String(row[colMap.poste]).trim() : 'Sans Poste Opérationnel';
-                    let targetSheet = sheetsList.find(s => s.title.toLowerCase() === posteName.toLowerCase());
+                    // CREATION (On ignore la création de ligne ET de poste si les options l'exigent)
+                    if (shouldSkip) { skippedCount++; continue; }
+                    
+                    // On ne crée le poste que s'il y a au moins un EJ valide à y insérer
                     if (!targetSheet) {
                         targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, category: cat, budgetData: [] };
                         sheetsList.push(targetSheet);
-                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') targetSheet.category = cat;
-
-                    targetSheet.budgetData.push({ id: Date.now() + Math.random(), ej: ejStr, objet: String(colMap.objet !== -1 ? row[colMap.objet] || '' : ''), tiers: String(colMap.tiers !== -1 ? row[colMap.tiers] || '' : ''), base: parse(colMap.montant !== -1 ? row[colMap.montant] : 0), dispo: dispoVal, isClosedAnomaly: false, ae: {}, dc: {}, aeComments: {}, dcComments: {}, lastModified: now });
+                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
+                        targetSheet.category = cat;
+                    }
+                    
+                    const newRowId = Date.now() + Math.random();
+                    targetSheet.budgetData.push({ 
+                        id: newRowId, 
+                        ej: ejStr, 
+                        objet: String(colMap.objet !== -1 ? row[colMap.objet] || '' : ''), 
+                        tiers: String(colMap.tiers !== -1 ? row[colMap.tiers] || '' : ''), 
+                        base: parse(colMap.montant !== -1 ? row[colMap.montant] : 0), 
+                        dispo: dispoVal, 
+                        isClosedAnomaly: false, 
+                        ae: {}, dc: {}, aeComments: {}, dcComments: {}, 
+                        lastModified: now 
+                    });
+                    
+                    processedRowIds.add(newRowId); // Bloquer cette nouvelle ligne aussi
                     importedCount++;
                 }
             }
