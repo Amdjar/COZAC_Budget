@@ -396,245 +396,34 @@
         </div>
     </div>
 
-    <!-- MODAL OPTIONS IMPORT EXCEL -->
-    <div id="importOptionsModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
-            <div class="flex items-center gap-4 mb-6">
-                <div class="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
-                </div>
-                <div>
-                    <h3 class="font-black text-xl text-slate-800">Options d'importation</h3>
-                    <p class="text-xs text-slate-400 font-medium">Sélectionnez les critères d'intégration</p>
-                </div>
-            </div>
-
-            <div class="space-y-4 mb-8">
-                <label class="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
-                    <input type="checkbox" id="importClosed" class="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500">
-                    <div>
-                        <span class="text-sm font-bold text-slate-700 block">Inclure les EJ "Clôturés"</span>
-                        <span class="text-[11px] text-slate-400 font-medium">S'ils existent déjà, leur disponible sera forcé à 0 et surligné en rouge.</span>
-                    </div>
-                </label>
-
-                <label class="flex items-center gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
-                    <input type="checkbox" id="importZeroAvailable" class="w-5 h-5 text-emerald-600 rounded focus:ring-emerald-500">
-                    <div>
-                        <span class="text-sm font-bold text-slate-700 block">Inclure les EJ avec Disponible à 0 €</span>
-                        <span class="text-[11px] text-slate-400 font-medium">Par défaut, ils sont filtrés lors des nouvelles créations.</span>
-                    </div>
-                </label>
-
-                <div class="pt-2">
-                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Fichier Excel (.xlsx, .xls, .csv)</label>
-                    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer" onchange="importExcel(event)">
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-3">
-                <button onclick="closeImportModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
-                <button onclick="executeExcelImport()" class="px-8 py-3 bg-emerald-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-emerald-200 hover:bg-emerald-700 active:scale-95 transition-all">Lancer l'import</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL NOUVEAU POSTE OPERATIONNEL -->
-    <div id="newSheetModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
-            <div class="flex items-center gap-4 mb-6">
-                <div class="w-12 h-12 bg-slate-800 rounded-full flex items-center justify-center text-white">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                </div>
-                <div>
-                    <h3 class="font-black text-xl text-slate-800">Nouveau Poste</h3>
-                    <p class="text-xs text-slate-400 font-medium">Créer un nouveau poste opérationnel</p>
-                </div>
-            </div>
-
-            <div class="space-y-5 mb-8">
-                <div>
-                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du poste</label>
-                    <input type="text" id="newSheetNameInput" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors" placeholder="Ex: 2944400.6010">
-                </div>
-                <div>
-                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Compte associé</label>
-                    <select id="newSheetCategorySelect" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors cursor-pointer appearance-none bg-white">
-                        <option value="601">Compte 601</option>
-                        <option value="604">Compte 604</option>
-                        <option value="6048">Compte 6048</option>
-                        <option value="605" selected>Compte 605</option>
-                        <option value="606">Compte 606</option>
-                        <option value="61">Compte 61</option>
-                        <option value="62">Compte 62</option>
-                        <option value="63">Compte 63</option>
-                        <option value="65">Compte 65</option>
-                        <option value="Hors COZAC">Hors COZAC</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="flex justify-end gap-3">
-                <button onclick="closeNewSheetModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600 transition-colors">Annuler</button>
-                <button onclick="confirmAddSheet()" class="px-8 py-3 bg-slate-800 text-white text-xs font-black uppercase rounded-xl shadow-lg hover:bg-slate-900 active:scale-95 transition-all">Créer</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL SYNTHÈSE COMPTE -->
-    <div id="accountSummaryModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
+    <!-- MODAL DÉTAIL SYNTHÈSE POSTE (NOUVEAU) -->
+    <div id="dashboardDetailModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-4xl transform transition-all flex flex-col max-h-[90vh]">
-            <div class="flex items-center justify-between mb-6">
+            <div class="flex items-center justify-between mb-6 shrink-0">
                 <div class="flex items-center gap-4">
-                    <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <div id="dashDetailIcon" class="w-12 h-12 rounded-full flex items-center justify-center">
+                        <!-- Icône générée dynamiquement -->
                     </div>
                     <div>
-                        <h3 class="font-black text-2xl text-slate-800" id="accountSummaryTitle">Synthèse du Compte</h3>
-                        <p class="text-xs text-slate-400 font-medium">Cliquez sur un montant annuel pour voir le détail par poste.</p>
+                        <h3 class="font-black text-2xl text-slate-800" id="dashDetailTitle">Détail de l'année</h3>
+                        <p class="text-xs text-slate-400 font-medium">Composition détaillée par objet d'EJ</p>
                     </div>
                 </div>
-                <button onclick="closeAccountSummaryModal()" class="p-2 text-slate-400 hover:text-slate-700 bg-slate-100 rounded-full">
+                <button onclick="closeDashboardDetailModal()" class="p-2 text-slate-400 hover:text-slate-700 bg-slate-100 rounded-full transition-colors">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
-            <div class="flex flex-col lg:flex-row gap-8 overflow-hidden h-full">
-                <!-- Tableau des Années -->
-                <div class="flex-1 overflow-y-auto pr-2 border-r border-slate-200">
-                    <table class="w-full text-left border-collapse">
-                        <thead class="sticky top-0 bg-white">
-                            <tr class="border-b-2 border-slate-200">
-                                <th class="p-3 text-xs font-black text-slate-500 uppercase tracking-wider">Année</th>
-                                <th class="p-3 text-xs font-black text-blue-600 uppercase tracking-wider text-right">AE Total</th>
-                                <th class="p-3 text-xs font-black text-emerald-600 uppercase tracking-wider text-right">DC Total</th>
-                            </tr>
-                        </thead>
-                        <tbody id="accountSummaryBody"></tbody>
-                        <tfoot class="sticky bottom-0 bg-white border-t-2 border-slate-200 shadow-[0_-10px_10px_-10px_rgba(0,0,0,0.1)]">
-                            <tr>
-                                <td class="p-3 text-sm font-black text-slate-800 uppercase">Total</td>
-                                <td class="p-3 text-sm font-black text-blue-700 text-right" id="accTotalAE">0,00 €</td>
-                                <td class="p-3 text-sm font-black text-emerald-700 text-right" id="accTotalDC">0,00 €</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <!-- Panneau de Détail -->
-                <div class="flex-1 overflow-y-auto pl-2 bg-slate-50 p-4 rounded-xl hidden" id="accountDetailPanel">
-                    <div class="flex justify-between items-center mb-4 border-b border-slate-200 pb-2">
-                        <h4 class="font-black text-slate-700 uppercase tracking-widest text-sm" id="detailPanelTitle">Détail</h4>
-                        <button onclick="document.getElementById('accountDetailPanel').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">✕</button>
-                    </div>
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="border-b border-slate-200">
-                                <th class="py-2 text-xs font-bold text-slate-500 uppercase">Poste Opérationnel</th>
-                                <th class="py-2 text-xs font-bold text-slate-500 uppercase text-right">Montant</th>
-                            </tr>
-                        </thead>
-                        <tbody id="accountDetailBody"></tbody>
-                    </table>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL REPARTITION SIMPLIFIEE -->
-    <div id="distributeModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg transform transition-all flex flex-col max-h-[90vh]">
-            <div class="flex items-center gap-4 mb-6 shrink-0">
-                <div class="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center text-amber-600">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                </div>
-                <div>
-                    <h3 class="font-black text-xl text-slate-800">Répartition Simplifiée</h3>
-                    <p class="text-xs text-slate-500 font-medium">À distribuer : <span class="font-bold text-slate-700" id="distAmountDisplay">0,00 €</span></p>
-                </div>
-            </div>
-            <div class="mb-6 shrink-0">
-                <label class="block text-xs font-black text-slate-500 uppercase tracking-widest mb-3">MODE DE RÉPARTITION</label>
-                <div class="flex gap-4">
-                    <label class="flex items-center gap-2 cursor-pointer border border-slate-200 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
-                        <input type="radio" name="distMethod" value="linear" class="w-4 h-4 text-blue-600 focus:ring-blue-500" checked>
-                        <span class="text-sm font-bold text-slate-700">Linéaire (Égal)</span>
-                    </label>
-                    <label class="flex items-center gap-2 cursor-pointer border border-slate-200 px-4 py-2 rounded-lg hover:bg-slate-50 transition-colors">
-                        <input type="radio" name="distMethod" value="bell" class="w-4 h-4 text-blue-600 focus:ring-blue-500">
-                        <span class="text-sm font-bold text-slate-700">En cloche</span>
-                    </label>
-                </div>
-            </div>
-            <div class="flex justify-between items-center mb-2 shrink-0">
-                <label class="text-xs font-black text-slate-500 uppercase tracking-widest">CIBLER LES MOIS</label>
-                <div class="space-x-3">
-                    <button type="button" onclick="selectAllDistMonths(true)" class="text-[10px] font-black text-blue-600 uppercase hover:underline">TOUT COCHER</button>
-                    <button type="button" onclick="selectAllDistMonths(false)" class="text-[10px] font-black text-slate-400 uppercase hover:underline">TOUT DÉCOCHER</button>
-                </div>
-            </div>
-            <div class="overflow-y-auto flex-grow border border-slate-200 rounded-xl p-4 mb-6" id="distMonthsList"></div>
-            <div class="flex justify-between items-center shrink-0">
-                <button type="button" onclick="closeDistributeModal()" class="px-6 py-3 text-slate-500 text-xs font-black uppercase hover:text-slate-800 transition-colors">ANNULER</button>
-                <button type="button" onclick="executeDistribution()" class="px-8 py-3 bg-amber-500 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-amber-200 hover:bg-amber-600 active:scale-95 transition-all">APPLIQUER LA RÉPARTITION</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL COMMENTAIRES -->
-    <div id="commentModal" class="fixed inset-0 bg-slate-900/70 hidden z-[100] flex items-center justify-center backdrop-blur-md p-4 no-print">
-        <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg">
-            <div class="flex items-center gap-4 mb-6">
-                <div class="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center text-blue-600">
-                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-                </div>
-                <h3 class="font-black text-2xl text-slate-800">Note explicative</h3>
-            </div>
-            <textarea id="commentInput" rows="5" class="w-full border-2 border-slate-100 rounded-2xl p-5 text-sm focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 outline-none mb-6 font-medium text-slate-700" placeholder="Saisissez vos justifications, détails ou alertes ici..."></textarea>
-            <div class="flex justify-end gap-3">
-                <button onclick="closeCommentModal()" class="px-6 py-3 text-slate-400 text-xs font-black uppercase hover:text-slate-600">Annuler</button>
-                <button onclick="saveComment()" class="px-8 py-3 bg-blue-600 text-white text-xs font-black uppercase rounded-xl shadow-lg shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">Enregistrer</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL SAISIE SIGOW -->
-    <div id="sigowModal" class="fixed inset-0 bg-slate-900/50 hidden z-[110] flex items-center justify-center backdrop-blur-sm p-4 no-print">
-        <div class="bg-white rounded-lg shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-slate-300">
-            <!-- Header Modal -->
-            <div class="bg-indigo-700 text-white px-4 py-3 flex justify-between items-center shrink-0">
-                <div class="flex items-center gap-3">
-                    <svg class="w-5 h-5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
-                    <h3 class="font-bold text-sm tracking-wide">Vue SIGOW - <span id="sigowTitleSpan">Poste</span></h3>
-                </div>
-                <button onclick="closeSigowMode()" class="text-white hover:text-red-300 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <!-- Contenu Split View (AE / DC) -->
-            <div class="flex-grow flex overflow-hidden bg-slate-100 p-2 gap-2">
-                
-                <!-- Colonne AE -->
-                <div class="flex-1 bg-white border border-slate-300 rounded shadow-sm flex flex-col overflow-hidden">
-                    <div class="bg-slate-100 border-b border-slate-300 px-3 py-2 flex items-center gap-2 text-xs font-bold text-slate-700">
-                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-                        AE
-                    </div>
-                    <div class="flex-grow overflow-y-auto" id="sigowContentAE">
-                        <!-- Généré via JS -->
-                    </div>
-                </div>
-
-                <!-- Colonne DC -->
-                <div class="flex-1 bg-white border border-slate-300 rounded shadow-sm flex flex-col overflow-hidden">
-                    <div class="bg-slate-100 border-b border-slate-300 px-3 py-2 flex items-center gap-2 text-xs font-bold text-slate-700">
-                        <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-                        DC
-                    </div>
-                    <div class="flex-grow overflow-y-auto" id="sigowContentDC">
-                        <!-- Généré via JS -->
-                    </div>
-                </div>
-
+            <div class="overflow-y-auto flex-grow border border-slate-200 rounded-xl">
+                <table class="w-full text-left border-collapse">
+                    <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 shadow-sm z-10">
+                        <tr>
+                            <th class="p-3 text-xs font-black text-slate-500 uppercase tracking-wider w-32 border-r border-slate-200">EJ</th>
+                            <th class="p-3 text-xs font-black text-slate-500 uppercase tracking-wider border-r border-slate-200">Objet de l'engagement / Tiers</th>
+                            <th class="p-3 text-xs font-black uppercase tracking-wider text-right w-40" id="dashDetailAmountHeader">Montant</th>
+                        </tr>
+                    </thead>
+                    <tbody id="dashboardDetailBody"></tbody>
+                </table>
             </div>
         </div>
     </div>
@@ -1285,14 +1074,39 @@
             if(sheet && sheet.budgetData) {
                 sheet.budgetData.forEach(r => {
                     sumBase += r.base; sumDispo += r.dispo;
+                    const rowYearSums = {}; // Pour stocker les sommes annuelles de cette ligne spécifique
+
                     currentTimeline.forEach((col, arrayIndex) => {
                         const vAE = r.ae[col.key] || 0; const vDC = r.dc[col.key] || 0;
                         colsAE[arrayIndex] += vAE; sumAE += vAE; colsDC[arrayIndex] += vDC; sumDC += vDC;
-                        if (!yearTotals[col.year]) yearTotals[col.year] = { ae: 0, dc: 0 };
+                        
+                        // Initialisation pour les totaux de l'année
+                        if (!yearTotals[col.year]) yearTotals[col.year] = { ae: 0, dc: 0, details: [] };
                         yearTotals[col.year].ae += vAE; yearTotals[col.year].dc += vDC;
+
+                        // Somme par ligne pour le détail de l'année
+                        if (!rowYearSums[col.year]) rowYearSums[col.year] = { ae: 0, dc: 0 };
+                        rowYearSums[col.year].ae += vAE;
+                        rowYearSums[col.year].dc += vDC;
+                    });
+
+                    // On pousse les détails de la ligne dans le tableau de l'année correspondante
+                    Object.keys(rowYearSums).forEach(y => {
+                        if (rowYearSums[y].ae !== 0 || rowYearSums[y].dc !== 0) {
+                            yearTotals[y].details.push({
+                                ej: r.ej,
+                                objet: r.objet || 'Sans objet',
+                                tiers: r.tiers || '',
+                                ae: rowYearSums[y].ae,
+                                dc: rowYearSums[y].dc
+                            });
+                        }
                     });
                 });
             }
+
+            // On stocke ces données globalement pour pouvoir les ouvrir dans la modale
+            window._currentDashboardYearTotals = yearTotals; 
 
             document.getElementById('footerTotalBase').innerText = fmt(sumBase);
             document.getElementById('footerTotalDispo').innerText = fmt(sumDispo);
@@ -1312,7 +1126,18 @@
             sortedYears.forEach(y => {
                 const data = yearTotals[y];
                 if (data.ae === 0 && data.dc === 0) return;
-                html += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors"><td class="p-4 text-sm font-bold text-slate-700">${y === 'beyond' ? 'Années Ultérieures (+)' : y}</td><td class="p-4 text-sm font-black text-blue-600 text-right">${euroFormat.format(data.ae)}</td><td class="p-4 text-sm font-black text-emerald-600 text-right">${euroFormat.format(data.dc)}</td></tr>`;
+                
+                const classAE = data.ae !== 0 ? "cursor-pointer hover:bg-blue-50 hover:text-blue-800 underline decoration-blue-200 underline-offset-4" : "";
+                const clickAE = data.ae !== 0 ? `onclick="showDashboardDetail('${y}', 'ae')"` : "";
+                
+                const classDC = data.dc !== 0 ? "cursor-pointer hover:bg-emerald-50 hover:text-emerald-800 underline decoration-emerald-200 underline-offset-4" : "";
+                const clickDC = data.dc !== 0 ? `onclick="showDashboardDetail('${y}', 'dc')"` : "";
+
+                html += `<tr class="border-b border-slate-100 hover:bg-slate-50 transition-colors">
+                    <td class="p-4 text-sm font-bold text-slate-700">${y === 'beyond' ? 'Années Ultérieures (+)' : y}</td>
+                    <td class="p-4 text-sm font-black text-blue-600 text-right transition-colors ${classAE}" ${clickAE} title="${data.ae !== 0 ? 'Cliquez pour voir le détail' : ''}">${euroFormat.format(data.ae)}</td>
+                    <td class="p-4 text-sm font-black text-emerald-600 text-right transition-colors ${classDC}" ${clickDC} title="${data.dc !== 0 ? 'Cliquez pour voir le détail' : ''}">${euroFormat.format(data.dc)}</td>
+                </tr>`;
             });
             if (html === '') html = `<tr><td colspan="3" class="p-8 text-center text-slate-400 italic font-medium">Aucune prévision saisie pour le moment.</td></tr>`;
 
@@ -1574,6 +1399,60 @@
             document.getElementById('accountDetailPanel').classList.remove('hidden');
         }
 
+        // NOUVELLES FONCTIONS POUR LA MODALE DE DÉTAIL DU DASHBOARD
+        function showDashboardDetail(year, type) {
+            const data = window._currentDashboardYearTotals[year];
+            if (!data || !data.details) return;
+
+            const isAE = type === 'ae';
+            const yearLabel = year === 'beyond' ? 'Années Ultérieures (+)' : year;
+
+            document.getElementById('dashDetailTitle').innerText = `Détail ${isAE ? 'AE' : 'DC'} - ${yearLabel}`;
+            
+            const iconDiv = document.getElementById('dashDetailIcon');
+            iconDiv.className = `w-12 h-12 rounded-full flex items-center justify-center ${isAE ? 'bg-blue-100 text-blue-600' : 'bg-emerald-100 text-emerald-600'}`;
+            iconDiv.innerHTML = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>`;
+
+            const header = document.getElementById('dashDetailAmountHeader');
+            header.className = `p-3 text-xs font-black uppercase tracking-wider text-right w-40 ${isAE ? 'text-blue-600' : 'text-emerald-600'}`;
+            header.innerText = `Montant ${isAE ? 'AE' : 'DC'}`;
+
+            // Filtrer (ignorer les zéros) et trier par ordre décroissant
+            let filteredDetails = data.details.filter(d => isAE ? d.ae !== 0 : d.dc !== 0);
+            filteredDetails.sort((a, b) => {
+                const valA = isAE ? a.ae : a.dc;
+                const valB = isAE ? b.ae : b.dc;
+                return valB - valA; 
+            });
+
+            const tbody = document.getElementById('dashboardDetailBody');
+            if (filteredDetails.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="3" class="p-6 text-center text-slate-400 italic">Aucun détail à afficher.</td></tr>`;
+            } else {
+                tbody.innerHTML = filteredDetails.map(d => {
+                    const amount = isAE ? d.ae : d.dc;
+                    const amountClass = isAE ? 'text-blue-600' : 'text-emerald-600';
+                    return `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50/50 transition-colors">
+                            <td class="p-3 text-xs font-black text-slate-600 border-r border-slate-100 bg-slate-50/30">${d.ej || '-'}</td>
+                            <td class="p-3 border-r border-slate-100">
+                                <div class="text-xs font-bold text-slate-800 leading-tight">${d.objet}</div>
+                                ${d.tiers ? `<div class="text-[10px] font-bold text-slate-400 uppercase mt-1 tracking-wider">${d.tiers}</div>` : ''}
+                            </td>
+                            <td class="p-3 text-sm font-black ${amountClass} text-right">${euroFormat.format(amount)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('dashboardDetailModal').classList.remove('hidden');
+        }
+
+        function closeDashboardDetailModal() {
+            document.getElementById('dashboardDetailModal').classList.add('hidden');
+        }
+
+        // IMPORT EXCEL
         function openImportModal() { document.getElementById('importOptionsModal').classList.remove('hidden'); }
         function closeImportModal() { document.getElementById('importOptionsModal').classList.add('hidden'); document.getElementById('excelFileInput').value = ''; tempImportData = null; tempImportColMap = null; }
         function importExcel(event) {
