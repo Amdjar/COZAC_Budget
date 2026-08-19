@@ -849,6 +849,8 @@
                 } catch(e) { resetToDefault(); }
             } else { resetToDefault(); }
 
+            migrateTitlesToSubtitles(projects);
+
             if (!projects || !projects.length) resetToDefault();
             
             applyDisplayConfig(); 
@@ -917,6 +919,22 @@
                         r.ae = newAE; r.dc = newDC; r.aeComments = newAEC; r.dcComments = newDCC;
                     }
                 });
+            }));
+        }
+
+        function migrateTitlesToSubtitles(projs) {
+            projs.forEach(p => p.sheets.forEach(s => {
+                if (s.subtitle === undefined) s.subtitle = '';
+                if (s.title && typeof s.title === 'string' && s.title.includes(' - ') && !s.subtitle) {
+                    const parts = s.title.split(' - ');
+                    if(parts.length > 1) {
+                        const potentialCode = parts[0].trim();
+                        if(/\d/.test(potentialCode)) {
+                             s.title = potentialCode;
+                             s.subtitle = parts.slice(1).join(' - ').trim();
+                        }
+                    }
+                }
             }));
         }
 
@@ -1143,10 +1161,10 @@
                 `;
                 groups[cat].forEach(s => {
                     const isActive = s.id === currentSheetId;
-                    const libelle = s.libellePoste ? `<span class="block text-[9px] font-normal text-slate-400 mt-0.5 max-w-[140px] truncate" title="${s.libellePoste}">${s.libellePoste}</span>` : '';
-                    html += `<button onclick="switchSheet('${s.id}')" class="px-5 py-2 text-[11px] font-bold transition-all border-r border-slate-100 last:border-r-0 flex flex-col items-center justify-center ${isActive ? 'bg-blue-50/50 text-blue-600 border-b-[3px] border-b-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b-[3px] border-b-transparent'}">
+                    const subtitleHtml = s.subtitle ? `<span class="block text-[9px] font-normal text-slate-400 mt-0.5 max-w-[140px] truncate" title="${s.subtitle}">${s.subtitle}</span>` : '';
+                    html += `<button onclick="switchSheet('${s.id}')" class="px-5 py-2 flex flex-col items-center justify-center text-[11px] font-bold transition-all border-r border-slate-100 last:border-r-0 ${isActive ? 'bg-blue-50/50 text-blue-600 border-b-[3px] border-b-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b-[3px] border-b-transparent'}">
                         <span>${s.title}</span>
-                        ${libelle}
+                        ${subtitleHtml}
                     </button>`;
                 });
                 html += `</div></div>`;
@@ -1165,7 +1183,7 @@
         function confirmAddSheet() {
             const title = document.getElementById('newSheetNameInput').value.trim() || 'Sans nom';
             const id = Date.now().toString() + Math.random();
-            getActiveSheets().push({ id, title: title, category: document.getElementById('newSheetCategorySelect').value, budgetData: [], libellePoste: '' });
+            getActiveSheets().push({ id, title: title, subtitle: '', category: document.getElementById('newSheetCategorySelect').value, budgetData: [] });
             currentSheetId = id; closeNewSheetModal(); markChanged(); refreshAllUI(); showToast(`Poste "${title}" créé`);
         }
         function renameCurrentSheet(val) {
@@ -1713,6 +1731,9 @@
 
                 let existingRow = null;
                 if (targetSheet) {
+                    if (libellePosteVal) {
+                        targetSheet.subtitle = libellePosteVal;
+                    }
                     existingRow = targetSheet.budgetData.find(r => String(r.ej).trim() === ejStr && !processedRowIds.has(r.id));
                 }
 
@@ -1730,15 +1751,10 @@
                     if (shouldSkip) { skippedCount++; continue; }
                     
                     if (!targetSheet) {
-                        targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, category: cat, budgetData: [], libellePoste: libellePosteVal };
+                        targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, subtitle: libellePosteVal, category: cat, budgetData: [] };
                         sheetsList.push(targetSheet);
-                    } else {
-                        if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
-                            targetSheet.category = cat;
-                        }
-                        if (libellePosteVal && !targetSheet.libellePoste) {
-                            targetSheet.libellePoste = libellePosteVal; 
-                        }
+                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
+                        targetSheet.category = cat;
                     }
                     
                     const newRowId = Date.now() + Math.random();
@@ -1790,6 +1806,9 @@
                         configStartYear = parsed.config.startYear || new Date().getFullYear(); configStartMonth = parsed.config.startMonth || 1;
                         if(parsed.displayConfig) currentDisplayConfig = {...DEFAULT_DISPLAY_CONFIG, ...parsed.displayConfig};
                     } else if (Array.isArray(parsed)) { projects = parsed; migrateOldDataToAbsoluteKeys(projects); }
+                    
+                    migrateTitlesToSubtitles(projects); // Migration à l'import si besoin
+
                     currentProjectIndex = 0; currentSheetId = projects[0]?.sheets?.length > 0 ? projects[0].sheets[0].id : null;
                     applyDisplayConfig(); syncTimelineControls(); buildTimeline(); markChanged(); refreshAllUI(); showToast("Données importées avec succès");
                 } catch(err) { showToast("Erreur de format de fichier"); }
