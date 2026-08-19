@@ -330,7 +330,7 @@
                         </tr>
                     </thead>
                     <tbody id="dashboardSummaryBody"></tbody>
-                    <tfoot>
+                    <tfoot class="sticky-footer">
                         <tr class="bg-slate-100 border-t-2 border-slate-300">
                             <td class="p-4 text-sm font-black text-slate-800 uppercase">TOTAL GÉNÉRAL</td>
                             <td class="p-4 text-sm font-black text-blue-700 text-right" id="dashTotalAE">0,00 €</td>
@@ -417,7 +417,7 @@
         </div>
     </div>
 
-    <!-- MODAL OPTIONS IMPORT EXCEL (MANQUANT CORRIGÉ) -->
+    <!-- MODAL OPTIONS IMPORT EXCEL -->
     <div id="importOptionsModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
             <div class="flex items-center gap-4 mb-6">
@@ -460,7 +460,7 @@
         </div>
     </div>
 
-    <!-- MODAL NOUVEAU POSTE OPERATIONNEL (MANQUANT CORRIGÉ) -->
+    <!-- MODAL NOUVEAU POSTE OPERATIONNEL -->
     <div id="newSheetModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-md transform transition-all">
             <div class="flex items-center gap-4 mb-6">
@@ -502,7 +502,7 @@
         </div>
     </div>
 
-    <!-- MODAL SYNTHÈSE COMPTE (MANQUANT CORRIGÉ) -->
+    <!-- MODAL SYNTHÈSE COMPTE -->
     <div id="accountSummaryModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-4xl transform transition-all flex flex-col max-h-[90vh]">
             <div class="flex items-center justify-between mb-6">
@@ -558,7 +558,7 @@
         </div>
     </div>
 
-    <!-- MODAL REPARTITION SIMPLIFIEE (MANQUANT CORRIGÉ) -->
+    <!-- MODAL REPARTITION SIMPLIFIEE -->
     <div id="distributeModal" class="fixed inset-0 bg-slate-900/70 hidden z-[110] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg transform transition-all flex flex-col max-h-[90vh]">
             <div class="flex items-center gap-4 mb-6 shrink-0">
@@ -598,7 +598,7 @@
         </div>
     </div>
 
-    <!-- MODAL COMMENTAIRES (MANQUANT CORRIGÉ) -->
+    <!-- MODAL COMMENTAIRES -->
     <div id="commentModal" class="fixed inset-0 bg-slate-900/70 hidden z-[100] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-3xl shadow-2xl p-8 w-full max-w-lg">
             <div class="flex items-center gap-4 mb-6">
@@ -615,7 +615,7 @@
         </div>
     </div>
 
-    <!-- MODAL SIGOW (MANQUANT CORRIGÉ) -->
+    <!-- MODAL SIGOW -->
     <div id="sigowModal" class="fixed inset-0 bg-slate-900/70 hidden z-[120] flex items-center justify-center backdrop-blur-md p-4 no-print">
         <div class="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[95vh] flex flex-col overflow-hidden">
             <div class="bg-[#4f46e5] text-white px-4 py-3 flex justify-between items-center shrink-0">
@@ -1143,7 +1143,11 @@
                 `;
                 groups[cat].forEach(s => {
                     const isActive = s.id === currentSheetId;
-                    html += `<button onclick="switchSheet('${s.id}')" class="px-5 py-3 text-[11px] font-bold transition-all border-r border-slate-100 last:border-r-0 ${isActive ? 'bg-blue-50/50 text-blue-600 border-b-[3px] border-b-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b-[3px] border-b-transparent'}">${s.title}</button>`;
+                    const libelle = s.libellePoste ? `<span class="block text-[9px] font-normal text-slate-400 mt-0.5 max-w-[140px] truncate" title="${s.libellePoste}">${s.libellePoste}</span>` : '';
+                    html += `<button onclick="switchSheet('${s.id}')" class="px-5 py-2 text-[11px] font-bold transition-all border-r border-slate-100 last:border-r-0 flex flex-col items-center justify-center ${isActive ? 'bg-blue-50/50 text-blue-600 border-b-[3px] border-b-blue-600' : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50 border-b-[3px] border-b-transparent'}">
+                        <span>${s.title}</span>
+                        ${libelle}
+                    </button>`;
                 });
                 html += `</div></div>`;
             });
@@ -1161,7 +1165,7 @@
         function confirmAddSheet() {
             const title = document.getElementById('newSheetNameInput').value.trim() || 'Sans nom';
             const id = Date.now().toString() + Math.random();
-            getActiveSheets().push({ id, title: title, category: document.getElementById('newSheetCategorySelect').value, budgetData: [] });
+            getActiveSheets().push({ id, title: title, category: document.getElementById('newSheetCategorySelect').value, budgetData: [], libellePoste: '' });
             currentSheetId = id; closeNewSheetModal(); markChanged(); refreshAllUI(); showToast(`Poste "${title}" créé`);
         }
         function renameCurrentSheet(val) {
@@ -1669,6 +1673,7 @@
                             colMap.compte = row.findIndex(c => normalizeStr(c) === 'compte'); colMap.poste = row.findIndex(c => normalizeStr(c) === 'poste operationnel');
                             colMap.tiers = row.findIndex(c => normalizeStr(c) === 'raison sociale du tiers'); colMap.montant = row.findIndex(c => normalizeStr(c) === 'montant total');
                             colMap.dispo = row.findIndex(c => normalizeStr(c) === 'disponible'); colMap.statut = row.findIndex(c => normalizeStr(c) === 'statut');
+                            colMap.libellePoste = row.findIndex(c => normalizeStr(c) === 'libelle du poste operationnel' || normalizeStr(c) === 'libelle poste operationnel');
                             break;
                         }
                     }
@@ -1699,6 +1704,7 @@
                 const shouldSkip = (!includeZero && isZero) || (!includeClosed && isClosed);
 
                 const posteName = (colMap.poste !== -1 && row[colMap.poste]) ? String(row[colMap.poste]).trim() : 'Sans Poste Opérationnel';
+                const libellePosteVal = (colMap.libellePoste !== -1 && row[colMap.libellePoste]) ? String(row[colMap.libellePoste]).trim() : '';
                 let targetSheet = sheetsList.find(s => s.title.toLowerCase() === posteName.toLowerCase());
 
                 const compteVal = colMap.compte !== -1 && row[colMap.compte] ? String(row[colMap.compte]).trim() : '';
@@ -1724,10 +1730,15 @@
                     if (shouldSkip) { skippedCount++; continue; }
                     
                     if (!targetSheet) {
-                        targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, category: cat, budgetData: [] };
+                        targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, category: cat, budgetData: [], libellePoste: libellePosteVal };
                         sheetsList.push(targetSheet);
-                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
-                        targetSheet.category = cat;
+                    } else {
+                        if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
+                            targetSheet.category = cat;
+                        }
+                        if (libellePosteVal && !targetSheet.libellePoste) {
+                            targetSheet.libellePoste = libellePosteVal; 
+                        }
                     }
                     
                     const newRowId = Date.now() + Math.random();
