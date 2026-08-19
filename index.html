@@ -475,8 +475,12 @@
 
             <div class="space-y-5 mb-8">
                 <div>
-                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du poste</label>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Nom du poste (Code)</label>
                     <input type="text" id="newSheetNameInput" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors" placeholder="Ex: 2944400.6010">
+                </div>
+                <div>
+                    <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Libellé du poste (Optionnel)</label>
+                    <input type="text" id="newSheetSubtitleInput" class="w-full border-2 border-slate-200 rounded-xl px-4 py-3 text-sm font-bold text-slate-800 focus:border-slate-800 focus:ring-0 outline-none transition-colors" placeholder="Ex: Entretien DT occasionnel">
                 </div>
                 <div>
                     <label class="block text-xs font-black text-slate-500 uppercase tracking-wider mb-2">Compte associé</label>
@@ -1175,6 +1179,7 @@
         function switchSheet(id) { currentSheetId = id; refreshAllUI(); }
         function addSheet() {
             document.getElementById('newSheetNameInput').value = '';
+            document.getElementById('newSheetSubtitleInput').value = ''; // Réinitialiser le champ libellé
             document.getElementById('newSheetCategorySelect').value = '605';
             document.getElementById('newSheetModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('newSheetNameInput').focus(), 100);
@@ -1182,8 +1187,9 @@
         function closeNewSheetModal() { document.getElementById('newSheetModal').classList.add('hidden'); }
         function confirmAddSheet() {
             const title = document.getElementById('newSheetNameInput').value.trim() || 'Sans nom';
+            const subtitle = document.getElementById('newSheetSubtitleInput').value.trim(); // Récupération du libellé
             const id = Date.now().toString() + Math.random();
-            getActiveSheets().push({ id, title: title, subtitle: '', category: document.getElementById('newSheetCategorySelect').value, budgetData: [] });
+            getActiveSheets().push({ id, title: title, subtitle: subtitle, category: document.getElementById('newSheetCategorySelect').value, budgetData: [] });
             currentSheetId = id; closeNewSheetModal(); markChanged(); refreshAllUI(); showToast(`Poste "${title}" créé`);
         }
         function renameCurrentSheet(val) {
@@ -1434,7 +1440,6 @@
             document.getElementById('dashboardDetailModal').classList.add('hidden');
         }
 
-        // --- MODE SAISIE SIGOW ---
         function openSigowMode() {
             const sheet = getActiveSheets().find(s => s.id === currentSheetId);
             if (!sheet) return alert("Veuillez d'abord sélectionner un poste actif.");
@@ -1753,8 +1758,13 @@
                     if (!targetSheet) {
                         targetSheet = { id: Date.now().toString() + Math.random().toString(), title: posteName, subtitle: libellePosteVal, category: cat, budgetData: [] };
                         sheetsList.push(targetSheet);
-                    } else if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
-                        targetSheet.category = cat;
+                    } else {
+                        if (!targetSheet.category || targetSheet.category === 'Hors COZAC') {
+                            targetSheet.category = cat;
+                        }
+                        if (libellePosteVal && !targetSheet.subtitle) {
+                            targetSheet.subtitle = libellePosteVal; 
+                        }
                     }
                     
                     const newRowId = Date.now() + Math.random();
