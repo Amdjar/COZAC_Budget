@@ -2013,7 +2013,11 @@
                         yearTotals[y].ae += vAE; yearTotals[y].dc += vDC; totalAE += vAE; totalDC += vDC;
                         if (!window._currentAccountDetailData[y]) window._currentAccountDetailData[y] = [];
                         let detailItem = window._currentAccountDetailData[y].find(i => i.title === sheet.title);
-                        if (!detailItem) { detailItem = { title: sheet.title, amountAE: 0, amountDC: 0 }; window._currentAccountDetailData[y].push(detailItem); }
+                        if (!detailItem) { 
+                            // Ajout du libellé (subtitle) lors de la création de l'item de détail
+                            detailItem = { title: sheet.title, subtitle: sheet.subtitle, amountAE: 0, amountDC: 0 }; 
+                            window._currentAccountDetailData[y].push(detailItem); 
+                        }
                         detailItem.amountAE += vAE; detailItem.amountDC += vDC;
                     });
                 });
@@ -2032,14 +2036,32 @@
             document.getElementById('accountDetailPanel').classList.add('hidden');
             document.getElementById('accountSummaryModal').classList.remove('hidden');
         }
+        
         function closeAccountSummaryModal() { document.getElementById('accountSummaryModal').classList.add('hidden'); }
+        
         function showAccountDetail(year, label) {
             document.getElementById('detailPanelTitle').innerText = `Détail : ${label}`;
             const data = window._currentAccountDetailData[year] || [];
             
             data.sort((a, b) => (a.title || '').localeCompare((b.title || ''), undefined, { numeric: true }));
             
-            document.getElementById('accountDetailBody').innerHTML = data.map(item => `<tr class="border-b border-slate-100/50 hover:bg-slate-100/50"><td class="py-3 pr-2 text-xs font-bold text-slate-700 leading-tight">${item.title}</td><td class="py-3 pl-2 text-right"><div class="text-[11px] font-black text-blue-600">AE: ${euroFormat.format(item.amountAE)}</div><div class="text-[11px] font-black text-emerald-600">DC: ${euroFormat.format(item.amountDC)}</div></td></tr>`).join('');
+            // Intégration du libellé en grisé sous le numéro de poste
+            document.getElementById('accountDetailBody').innerHTML = data.map(item => {
+                const subtitleHtml = item.subtitle ? `<div class="text-[10px] font-medium text-slate-400 mt-1 leading-tight">${item.subtitle}</div>` : '';
+                return `
+                    <tr class="border-b border-slate-100/50 hover:bg-slate-100/50">
+                        <td class="py-3 pr-2 align-top">
+                            <div class="text-xs font-bold text-slate-700 leading-tight">${item.title}</div>
+                            ${subtitleHtml}
+                        </td>
+                        <td class="py-3 pl-2 text-right align-top">
+                            <div class="text-[11px] font-black text-blue-600">AE: ${euroFormat.format(item.amountAE)}</div>
+                            <div class="text-[11px] font-black text-emerald-600">DC: ${euroFormat.format(item.amountDC)}</div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            
             document.getElementById('accountDetailPanel').classList.remove('hidden');
         }
 
